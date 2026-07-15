@@ -1,0 +1,73 @@
+/* Bouton ajouter flottant */
+.btajouter {
+    background: #22c55e;
+    color: white;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    font-size: 1.2rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    margin-bottom: 1rem;
+  }
+  
+  .btajouter:hover {
+    background: #16a34a;
+  }
+  
+  /* Search input */
+  .searchInput {
+    width: 90%;
+    display: flex;
+    padding: 0.5rem;
+    border-radius: 20px;
+    margin-bottom: 1rem;
+    gap: 30px;
+  }
+  
+  /* Modal overlay */
+  .modal-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+  }
+  
+  /* Modal box */
+  .modal-content {
+    background: white;
+    padding: 2rem;
+    border-radius: 8px;
+    width: 400px;
+  }
+  
+  .modal-content input,
+  .modal-content select {
+    width: 100%;
+    margin-bottom: 1rem;
+    padding: 0.5rem;
+  }
+  
+  .modal-buttons {
+    display: flex;
+    justify-content: space-between;
+  }
+  .action-buttons {
+    display: flex;
+    flex-wrap: wrap;        /* permet le retour à la ligne si trop serré */
+    gap: 0.5rem;            /* espace entre les boutons */
+    justify-content: center; /* centre horizontalement */
+    align-items: center;
+  }
+  
+  .action-buttons button {
+    white-space: nowrap;    /* empêche les boutons de couper le texte */
+    flex: 1 1 auto;         /* permet aux boutons de s’adapter */
+    min-width: 90px;        /* largeur minimale pour éviter des boutons minuscules */
+  }
+  

@@ -1,0 +1,460 @@
+/* Variables de couleurs pour le thème */
+:root {
+  --primary-orange: #FF7B00;
+  --secondary-orange: #FF9E40;
+  --light-orange: #FFE0C2;
+  --white: #FFFFFF;
+  --black: #000000;
+  --dark-gray: #2C2C2C;
+  --medium-gray: #3A3B3C;
+  --light-gray: #E4E6EB;
+  --blue: #0084FF;
+  --message-other-bg: #E4E6EB;
+  --message-own-bg: #0084FF;
+  --message-own-text: #FFFFFF;
+}
+
+/* Styles généraux */
+.discussion-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background-color: var(--white);
+  position: relative;
+}
+
+/* En-tête de discussion */
+.discussion-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background-color: var(--white);
+  border-bottom: 1px solid var(--light-gray);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  z-index: 10;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--primary-orange);
+  color: var(--white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 18px;
+}
+
+.user-details {
+  display: flex;
+  flex-direction: column;
+}
+
+.username {
+  font-weight: 600;
+  color: var(--dark-gray);
+}
+
+.user-role {
+  font-size: 12px;
+  color: var(--primary-orange);
+}
+
+.discussion-title {
+  font-weight: 600;
+  color: var(--dark-gray);
+}
+
+/* Conteneur des messages */
+.messages-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  background-color: var(--white);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 80px; /* Espace pour le formulaire flottant */
+}
+
+/* Styles des messages */
+.message-wrapper {
+  display: flex;
+  max-width: 80%;
+}
+
+.own-message {
+  align-self: flex-end;
+}
+
+.other-message {
+  align-self: flex-start;
+}
+
+.message-content {
+  padding: 8px 12px;
+  border-radius: 18px;
+  position: relative;
+}
+
+.other-message .message-content {
+  background-color: var(--message-other-bg);
+  border-top-left-radius: 4px;
+}
+
+.own-message .message-content {
+  background-color: var(--message-own-bg);
+  color: var(--message-own-text);
+  border-top-right-radius: 4px;
+}
+
+.message-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.message-sender {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.own-message .message-sender {
+  color: var(--light-orange);
+}
+
+.message-time {
+  font-size: 11px;
+  opacity: 0.8;
+  margin-left: 8px;
+}
+
+.message-text {
+  word-break: break-word;
+}
+
+.message-image {
+  margin-top: 8px;
+}
+
+.image-preview {
+  max-width: 200px;
+  border-radius: 12px;
+}
+
+/* Formulaire de message flottant */
+.message-form-container {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 12px 16px;
+  background-color: var(--white);
+  border-top: 1px solid var(--light-gray);
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.1);
+  z-index: 100;
+}
+
+.image-preview-container {
+  position: relative;
+  display: inline-block;
+  margin-bottom: 10px;
+}
+
+.image-preview-small {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--light-gray);
+}
+
+.cancel-preview-btn {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  background: var(--white);
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  color: var(--primary-orange);
+}
+
+.message-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.file-input-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--light-orange);
+  color: var(--primary-orange);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.file-input-label:hover {
+  background-color: var(--secondary-orange);
+  color: var(--white);
+}
+
+.message-input {
+  flex: 1;
+  padding: 12px 16px;
+  border-radius: 20px;
+  border: 1px solid var(--light-gray);
+  background-color: var(--light-gray);
+  outline: none;
+  transition: background-color 0.2s;
+}
+
+.message-input:focus {
+  background-color: var(--white);
+  border-color: var(--primary-orange);
+}
+
+.send-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--primary-orange);
+  color: var(--white);
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.send-button:hover {
+  background-color: var(--secondary-orange);
+}
+
+.send-button:disabled {
+  background-color: var(--light-gray);
+  cursor: not-allowed;
+}
+
+/* Styles spécifiques pour les étudiants */
+
+/* Indicateur de chargement */
+.loading-messages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  color: var(--medium-gray);
+}
+
+.loading-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--light-gray);
+  border-top: 3px solid var(--primary-orange);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 16px;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* État vide */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--medium-gray);
+}
+
+.empty-state svg {
+  margin-bottom: 16px;
+  color: var(--light-gray);
+}
+
+.empty-state h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: var(--dark-gray);
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 14px;
+}
+
+/* Bouton d'envoi désactivé */
+.send-button:disabled {
+  background-color: var(--light-gray);
+  color: var(--medium-gray);
+  cursor: not-allowed;
+}
+
+.send-button:disabled:hover {
+  background-color: var(--light-gray);
+  transform: none;
+}
+
+/* Responsive spécifique pour étudiants */
+@media (max-width: 768px) {
+  .discussion-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  
+  .discussion-title {
+    font-size: 16px;
+  }
+  
+  .messages-container {
+    padding: 12px;
+    padding-bottom: 70px;
+  }
+  
+  .message-wrapper {
+    max-width: 90%;
+  }
+}
+
+/* Animation pour les nouveaux messages */
+@keyframes newMessage {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.message-wrapper {
+  animation: newMessage 0.3s ease;
+}
+
+/* Style pour les messages sans texte (uniquement image) */
+.message-image-only .message-text {
+  display: none;
+}
+
+/* Amélioration de l'accessibilité */
+.message-input:focus {
+  border-color: var(--primary-orange);
+  box-shadow: 0 0 0 2px rgba(255, 123, 0, 0.1);
+}
+
+.file-input-label:focus {
+  outline: 2px solid var(--primary-orange);
+  outline-offset: 2px;
+}
+/* Responsive */
+@media (max-width: 768px) {
+  .messages-container {
+    padding: 12px;
+    padding-bottom: 70px;
+  }
+  
+  .message-wrapper {
+    max-width: 90%;
+  }
+  
+  .discussion-header {
+    padding: 10px 12px;
+  }
+  
+  .message-form-container {
+    padding: 10px 12px;
+  }
+}
+
+.hidden {
+  display: none;
+}/* Styles pour les actions de message */
+.message-actions {
+  display: flex;
+  gap: 5px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.message-wrapper:hover .message-actions {
+  opacity: 1;
+}
+
+.action-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 5px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.edit-btn:hover {
+  background-color: rgba(76, 175, 80, 0.1);
+}
+
+.delete-btn:hover {
+  background-color: rgba(244, 67, 54, 0.1);
+}
+
+/* Styles pour l'édition de message */
+.edit-message-container {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 5px;
+}
+
+.edit-message-input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid #ddd;
+  border-radius: 20px;
+  font-size: 14px;
+}
+
+.edit-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.edit-confirm-btn, .edit-cancel-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 5px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.edit-confirm-btn:hover {
+  background-color: rgba(76, 175, 80, 0.2);
+}
+
+.edit-cancel-btn:hover {
+  background-color: rgba(244, 67, 54, 0.2);
+}
