@@ -15,23 +15,23 @@ export async function GET(request) {
   console.log(niveau, matiere);
   try {
     const db = await connectDB();
-    const [rows] = await db.query(
+    const result = await db.query(
       `
     SELECT cours.id_cours, cours.titre, cours.fichier, cours.annee_scolaire, cours.matricule, cours.date_upload, cours.id_matiere,
     niveau.nom_niveau , u.username, matiere.nom_matiere AS matiere 
     FROM utilisateur u JOIN cours ON cours.matricule = u.matricule 
     JOIN matiere ON cours.id_matiere = matiere.id_matiere JOIN niveau ON niveau.id_niveau = matiere.id_niveau   
     WHERE 
-  (? = '' OR matiere.id_niveau = ?) 
-  AND (? = '' OR cours.id_matiere = ?) 
+  ($1 = '' OR matiere.id_niveau = $2) 
+  AND ($3 = '' OR cours.id_matiere = $4) 
   AND (
-    cours.titre LIKE ? 
-    OR cours.fichier LIKE ? 
-    OR cours.matricule LIKE ? 
-    OR matiere.nom_matiere LIKE ?
+    cours.titre LIKE $5 
+    OR cours.fichier LIKE $6 
+    OR cours.matricule LIKE $7 
+    OR matiere.nom_matiere LIKE $8
   )
-     ORDER BY \`${sortField}\` ${sortOrder}
-       LIMIT ? OFFSET ?`,
+     ORDER BY "${sortField}" ${sortOrder}
+       LIMIT $9 OFFSET $10`,
        [
         niveau, niveau,      // pour le filtre niveau
         matiere, matiere,    // pour le filtre matière
@@ -40,6 +40,7 @@ export async function GET(request) {
         offset
       ]
     );
+    const rows = result.rows;
     
     console.log(rows[0]);
     return NextResponse.json(rows);
@@ -63,7 +64,7 @@ export async function PUT(req) {
 
   try {
     const db = await connectDB();
-    await db.query("UPDATE cours SET nom = ?, niveau_id = ? WHERE id = ?", [
+    await db.query("UPDATE cours SET nom = $1, niveau_id = $2 WHERE id = $3", [
       titre,
       niveau_id,
       id,
@@ -84,7 +85,7 @@ export async function DELETE(req) {
 
   try {
     const db = await connectDB();
-    await db.query("DELETE FROM cours WHERE id = ?", [id]);
+    await db.query("DELETE FROM cours WHERE id = $1", [id]);
     return Response.json({ message: "Cours supprimé" });
   } catch (err) {
     console.error("Erreur DELETE cours:", err);

@@ -1,8 +1,11 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { io } from "socket.io-client"; // 1. Importer Socket.io
 import { Plus, Search, Edit, Trash2, Download, X, ChevronUp, ChevronDown, BookOpen, Upload, Filter } from "lucide-react";
 import Layout from "@/component/admin/Layout";
 import "@/css/GestionCours.css";
+
+let socket; // Variable persistante pour l'instance globale du socket
 
 export default function GestionCoursAdmin() {
   const [matricule, setMatricule] = useState("");
@@ -36,7 +39,51 @@ export default function GestionCoursAdmin() {
     uploadeur: "",
   });
 
-  // Charger les niveaux
+  // Init Socket.io
+  useEffect(() => {
+    const socketInitializer = async () => {
+      await fetch("/api/socket"); // Initialise le serveur WebSocket
+      
+      socket = io({
+        path: "/api/socket",
+      });
+
+      socket.on("connect", () => {
+        console.log("WebSocket connecté pour la gestion des cours !");
+      });
+
+      // Écouteurs de mise à jour en temps réel
+      socket.on("course-created", (newCourse) => {
+        // N'ajouter que si l'utilisateur consulte la matière correspondante (ou toutes)
+        setCours((prev) => [newCourse, ...prev]);
+      });
+
+      socket.on("course-updated", (updatedCourse) => {
+        setCours((prev) =>
+          prev.map((c) => (c.id_cours === updatedCourse.id_cours ? updatedCourse : c))
+        );
+      });
+
+      socket.on("course-deleted", (data) => {
+        setCours((prev) => prev.filter((c) => c.id_cours !== data.id_cours));
+      });
+    };
+
+    socketInitializer();
+
+    return () => {
+      if (socket) socket.disconnect();
+    };
+  }, []);
+
+  // S'abonner au salon (room) du niveau dès qu'il change
+  useEffect(() => {
+    if (socket && selectedNiveau) {
+      socket.emit("join-room", selectedNiveau.toString());
+    }
+  }, [selectedNiveau]);
+
+  // Charger les niveaux au démarrage
   const fetchNiveaux = async () => {
     try {
       const res = await fetch("/api/niveaux");
@@ -44,26 +91,21 @@ export default function GestionCoursAdmin() {
       setNiveaux(data);
     } catch (err) {
       setError("Erreur lors du chargement des niveaux");
-      console.error("Erreur:", err);
     }
   };
 
-  // Charger les matières en fonction du niveau
   const fetchMatieres = async (niveauId) => {
     try {
       if (!niveauId) {
         setMatieres([]);
         return;
       }
-      const params = new URLSearchParams({
-        niveau: niveauId || "",
-      });
+      const params = new URLSearchParams({ niveau: niveauId });
       const res = await fetch(`/api/matieres?${params.toString()}`);
       const data = await res.json();
       setMatieres(data);
     } catch (err) {
       setError("Erreur lors du chargement des matières");
-      console.error("Erreur:", err);
     }
   };
 
@@ -73,12 +115,10 @@ export default function GestionCoursAdmin() {
       const data = await res.json();
       setModalMatieres(data);
     } catch (err) {
-      setError("Erreur lors du chargement des matières sur le modal/formulaire");
-      console.error("Erreur:", err);
+      setError("Erreur lors du chargement des matières sur le modal");
     }
   };
 
-  // Charger les cours
   const fetchCours = async (niveauParam, matiereParam) => {
     setLoading(true);
     try {
@@ -99,13 +139,11 @@ export default function GestionCoursAdmin() {
       setCours(data);
     } catch (err) {
       setError("Erreur lors du chargement des cours");
-      console.error("Erreur:", err);
     } finally {
       setLoading(false);
     }
   };
 
-  // Init
   useEffect(() => {
     const mat = localStorage.getItem("matricule");
     if (mat) {
@@ -116,15 +154,13 @@ export default function GestionCoursAdmin() {
     fetchModalMatieres();
   }, []);
 
-  // Charger les matières quand un niveau est choisi
   useEffect(() => {
     if (selectedNiveau) {
       fetchMatieres(selectedNiveau);
-      setSelectedMatiere(""); // reset matière quand niveau change
+      setSelectedMatiere("");
     }
   }, [selectedNiveau]);
 
-  // Charger les cours quand filtres changent
   useEffect(() => {
     if (selectedNiveau) {
       fetchCours(selectedNiveau, selectedMatiere);
@@ -137,12 +173,11 @@ export default function GestionCoursAdmin() {
     if (name === "fichier") {
       setFormData({ ...formData, fichier: files[0] });
     } else if (name === "matiere_id") {
-      // CORRECTION: Rechercher dans modalmatieres au lieu de matieres
       const selected = modalmatieres.find((m) => m.id_matiere.toString() === value);
       setFormData({
         ...formData,
         matiere_id: value,
-        niveau_id: selected ? selected.id_niveau || selected.id_niveau : "",
+        niveau_id: selected ? selected.id_niveau : "",
       });
       setNiveauChoisi(selected ? selected.nom_niveau : "");
     } else {
@@ -171,12 +206,14 @@ export default function GestionCoursAdmin() {
       if (result.success) {
         alert(editingId ? "Cours modifié avec succès !" : "Cours ajouté avec succès !");
         resetForm();
+        // Optionnel : L'UI va se rafraîchir d'elle-même grâce au Socket !
+        // Mais pour la personne qui fait l'action, on peut forcer un re-fetch par sécurité si besoin :
         fetchCours(selectedNiveau, selectedMatiere);
       } else {
-        alert("Erreur lors de l'envoi du cours.");
+        alert("Erreur lors de l'envoi.");
       }
     } catch (err) {
-      alert("Erreur lors de l'envoi du cours.");
+      alert("Erreur réseau lors de l'envoi.");
     } finally {
       setLoading(false);
     }
@@ -208,7 +245,8 @@ export default function GestionCoursAdmin() {
       
       if (result.success) {
         alert("Cours supprimé !");
-        fetchCours(selectedNiveau, selectedMatiere);
+        // Mise à jour de l'état local (ou gérée par le socket)
+        setCours((prev) => prev.filter((c) => c.id_cours !== id));
       } else {
         alert("Erreur lors de la suppression.");
       }
@@ -493,10 +531,7 @@ export default function GestionCoursAdmin() {
                     <Edit size={16} />
                     Modifier
                   </button>
-                  <button 
-                    onClick={() => handleDelete(c.id)}
-                    className="action-btn delete"
-                  >
+                    <button onClick={() => handleDelete(c.id_cours)} className="action-btn delete">
                     <Trash2 size={16} />
                     Supprimer
                   </button>

@@ -2,12 +2,15 @@ import formidable from "formidable";
 import path from "path";
 import fs from "fs";
 import { connectDB } from "@/lib/db";
+import { socketHandler } from "@/lib/socket";
 
 export const config = {
   api: { bodyParser: false }, // Désactive le body parser par défaut
 };
 
 export default async function handler(req, res) {
+  // Tout en haut de ton handler d'API de messages existant :
+  const io = res.socket?.server?.io; // Récupère l'instance globale de Socket.io
   const { method, query } = req;
   const messageId = query.id;
 
@@ -16,12 +19,11 @@ export default async function handler(req, res) {
     const groupe = query.groupe || "";
     try {
       const db = await connectDB();
-      let rows = [];
-      [rows] = await db.query(
-        "SELECT m.*, u.username FROM message m JOIN utilisateur u ON m.matricule = u.matricule WHERE groupe LIKE ? ORDER BY date_envoye ASC LIMIT 50",
+      const  result  = await db.query(
+        "SELECT m.*, u.username FROM message m JOIN utilisateur u ON m.matricule = u.matricule WHERE groupe LIKE $1 ORDER BY date_envoye ASC LIMIT 50",
         [`%${groupe}%`]
       );
-      return res.status(200).json(rows);
+      return res.status(200).json(result.rows);
     } catch (err) {
       console.error("Erreur GET/api/messages :", err);
       return res
@@ -61,19 +63,22 @@ export default async function handler(req, res) {
       try {
         const db = await connectDB();
         const date_envoye = new Date();
-        let result;
-        [result] = await db.query(
-          "INSERT INTO message (matricule, contenu_mess, file, date_envoye, groupe) VALUES (?, ?, ?, NOW(), ?)",
+        const result = await db.query(
+          "INSERT INTO message (matricule, contenu_mess, file, date_envoye, groupe) VALUES ($1, $2, $3, NOW(), $4) RETURNING id_mess",
           [username, message, fileName, section]
         );
-
-        return res.status(201).json({
-          id: result.insertId,
-          envoyeur: username,
-          message,
+        const savedMessage = {
+          id_mess: result.rows[0].id_mess,
+          username: username,
+          contenu_mess: message,
           file: fileName,
-          date_envoye,
-        });
+          date_envoye: date_envoye,
+          groupe: section
+        };
+        if (io) {
+          io.to(section).emit("receive-message", savedMessage);
+        }
+        return res.status(200).json(savedMessage);
       } catch (err) {
         console.error("Erreur POST /api/messages :", err);
         return res
@@ -103,10 +108,13 @@ export default async function handler(req, res) {
           const db = await connectDB();
 
           await db.query(
-            "UPDATE message SET contenu_mess = ? WHERE id_mess = ?",
+            "UPDATE message SET contenu_mess = $1 WHERE id_mess = $2",
             [message, messageId]
           );
-
+          // Après ton UPDATE en BDD :
+          if (io) {
+            io.to(section).emit("message-edited", { id_mess: messageId, contenu_mess: message });
+          }
           return res.status(200).json({ success: true });
         } catch (parseError) {
           console.error("Erreur parsing JSON:", parseError);
@@ -128,9 +136,14 @@ export default async function handler(req, res) {
     try {
       const db = await connectDB();
 
-      await db.query("DELETE FROM message  WHERE id_mess = ?", [
+      const result = await db.query("DELETE FROM message  WHERE id_mess = $1", [
         messageId,
       ]);
+
+      // Après ton DELETE en BDD :
+      if (io) {
+        io.to(section).emit("message-deleted", { id_mess: messageId });
+      }
 
       return res.status(200).json({ success: true });
     } catch (err) {

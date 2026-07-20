@@ -25,6 +25,9 @@ export default function GestionCoursEnseignants() {
 
   const fileInputRef = useRef(null);
   const containerRef = useRef(null);
+  
+  // Instance du WebSocket stockée dans une référence
+  const socketRef = useRef(null);
 
   const [formData, setFormData] = useState({
     titre: "",
@@ -34,6 +37,42 @@ export default function GestionCoursEnseignants() {
     fichier: null,
     uploadeur: "",
   });
+
+  // Fonction utilitaire pour envoyer des notifications via WebSocket
+  const notifyWsUpdate = () => {
+    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+      socketRef.current.send(JSON.stringify({ type: "COURS_UPDATED" }));
+    }
+  };
+
+  // Initialisation de la connexion WebSocket
+  useEffect(() => {
+    // Initialiser la route du serveur d'abord si nécessaire
+    fetch("/api/socket").finally(() => {
+      // Connexion au path configuré /api/socket
+      const socket = io({
+        path: "/api/socket",
+      });
+
+      socketRef.current = socket;
+
+      socket.on("connect", () => {
+        console.log("Connecté au serveur Socket.io avec l'ID:", socket.id);
+      });
+
+      // Écouter l'événement envoyé par l'API Upload
+      socket.on("cours-mis-a-jour", () => {
+        console.log("🔄 Les cours ont été modifiés par un utilisateur. Actualisation...");
+        fetchCours(selectedNiveau, selectedMatiere);
+      });
+    });
+
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+      }
+    };
+  }, [selectedNiveau, selectedMatiere]); // On ré-écoute si les filtres actuels changent pour garder les variables à jour
 
   // Charger les niveaux
   const fetchNiveaux = async (matri) => {
@@ -134,7 +173,7 @@ export default function GestionCoursEnseignants() {
         matiere_id: value,
         niveau_id: selected ? selected.niveau_id || selected.id_niveau : "",
       });
-      setNiveauChoisi(selected ? selected.nom_niveau : ""); // Correction ici
+      setNiveauChoisi(selected ? selected.nom_niveau : "");
     } else {
       setFormData({ ...formData, [name]: value });
     }
@@ -151,7 +190,6 @@ export default function GestionCoursEnseignants() {
       }
     }
 
-    // ✅ CORRECTION: Utiliser le bon endpoint
     const url = editingId ? `/api/GestionCoursEnseignants/upload?courseId=${editingId}` : "/api/GestionCoursEnseignants/upload";
     const method = editingId ? "PUT" : "POST";
 
@@ -163,6 +201,9 @@ export default function GestionCoursEnseignants() {
         alert(editingId ? "Cours modifié avec succès !" : "Cours ajouté avec succès !");
         resetForm();
         fetchCours(selectedNiveau, selectedMatiere);
+        
+        // 🟢 Notification WebSocket en temps réel
+        notifyWsUpdate();
       } else {
         alert(result.message || "Erreur lors de l'envoi du cours.");
       }
@@ -194,13 +235,15 @@ export default function GestionCoursEnseignants() {
     if (!confirm("Supprimer ce cours ?")) return;
     
     try {
-      // ✅ CORRECTION: Format correct pour DELETE
       const res = await fetch(`/api/GestionCoursEnseignants/upload?courseId=${id}`, { method: "DELETE" });
       const result = await res.json();
       
       if (result.success) {
         alert("Cours supprimé !");
         fetchCours(selectedNiveau, selectedMatiere);
+        
+        // 🟢 Notification WebSocket en temps réel
+        notifyWsUpdate();
       } else {
         alert(result.message || "Erreur lors de la suppression.");
       }

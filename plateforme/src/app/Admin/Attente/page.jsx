@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Search, CheckCircle, XCircle, ChevronUp, ChevronDown, UserCheck, UserX } from "lucide-react";
 import Layout from "@/component/admin/Layout";
 import "@/css/GestionAttente.css";
+import { io } from "socket.io-client"; // 1. Importer Socket.io
+let socket;
 
 export default function GestionAttente() {
     const [utilisateur, setUtilisateur] = useState([]);
@@ -42,6 +44,49 @@ export default function GestionAttente() {
             setLoading(false);
         }
     };
+
+    // 1. Initialisation du Socket
+  useEffect(() => {
+    const socketInitializer = async () => {
+        // Appelle la route pour s'assurer que le serveur Socket est démarré
+        await fetch("/api/socket");
+        
+        socket = io({
+            path: "/api/socket",
+        });
+
+        socket.on("connect", () => {
+            console.log("Connecté au serveur Socket !");
+        });
+
+        // Écoute des messages en temps réel
+        socket.on("receive-message", (newMessage) => {
+            setUtilisateur((prev) => [...prev, newMessage]);
+            setTimeout(scrollToBottom, 100);
+        });
+
+        // Écoute des modifications
+        socket.on("message-edited", (data) => {
+            setUtilisateur((prev) =>
+            prev.map((user) =>
+                user.id_attente === data.id_attente ? { ...user, contenu_attente: data.contenu_attente } : user
+            )
+            );
+        });
+
+        // Écoute des suppressions
+        socket.on("message-deleted", (data) => {
+            setUtilisateur((prev) => prev.filter((user) => user.id_attente !== data.id_attente));
+        });
+        };
+
+        socketInitializer();
+
+        // Nettoyage lors du démontage du composant
+        return () => {
+        if (socket) socket.disconnect();
+        };
+    }, []);
 
     useEffect(() => {
         if (!localStorage.getItem("matricule")) {

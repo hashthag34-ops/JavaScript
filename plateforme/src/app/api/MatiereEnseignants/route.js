@@ -6,11 +6,11 @@ export async function GET(request) {
   if (!niveau) {
     try {
       const db = await connectDB();
-        const [rows] = await db.query(
-          "SELECT m.id_matiere, n.id_niveau, m.nom_matiere, e.matricule, e.username, n.nom_niveau FROM utilisateur e JOIN matiere m ON e.matricule = m.matricule JOIN niveau n ON m.id_niveau = n.id_niveau WHERE e.matricule = ?  ORDER BY n.nom_niveau, m.nom_matiere ASC",
+        const result = await db.query(
+          "SELECT m.id_matiere, n.id_niveau, m.nom_matiere, e.matricule, e.username, n.nom_niveau FROM utilisateur e JOIN matiere m ON e.matricule = m.matricule JOIN niveau n ON m.id_niveau = n.id_niveau WHERE e.matricule = $1  ORDER BY n.nom_niveau, m.nom_matiere ASC",
           [matricule]
         );
-        return Response.json(rows);
+        return Response.json(result.rows);
     } catch (err) {
       console.error("Erreur GET matieres pour les enseignants:", err);
       return Response.json({ error: "Erreur serveur" }, { status: 500 });
@@ -19,11 +19,11 @@ export async function GET(request) {
   else {
     try {
       const db = await connectDB();
-        const [rows] = await db.query(
-          "SELECT m.id_matiere, m.nom_matiere, n.id_niveau, e.matricule, e.username, n.nom_niveau FROM utilisateur e JOIN matiere m ON e.matricule = m.matricule JOIN niveau n ON m.id_niveau = n.id_niveau WHERE e.matricule = ? AND n.id_niveau = ? ORDER BY n.nom_niveau, m.nom_matiere ASC",
+        const result = await db.query(
+          "SELECT m.id_matiere, m.nom_matiere, n.id_niveau, e.matricule, e.username, n.nom_niveau FROM utilisateur e JOIN matiere m ON e.matricule = m.matricule JOIN niveau n ON m.id_niveau = n.id_niveau WHERE e.matricule = $1 AND n.id_niveau = $2 ORDER BY n.nom_niveau, m.nom_matiere ASC",
           [matricule,niveau]
         );
-        return Response.json(rows);
+        return Response.json(result.rows);
     } catch (err) {
       console.error("Erreur GET matieres pour les enseignants:", err);
       return Response.json({ error: "Erreur serveur" }, { status: 500 });

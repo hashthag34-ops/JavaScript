@@ -1,199 +1,153 @@
 import { connectDB } from "@/lib/db";
 import { NextResponse } from "next/server";
 
+// GET — Récupérer la liste des utilisateurs paginée et filtrée
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
 
-  const page = parseInt(searchParams.get("_page")) || 1;
-  const limit = parseInt(searchParams.get("_limit")) || 5;
+  const page = parseInt(searchParams.get("page")) || 1;
+  const limit = parseInt(searchParams.get("limit")) || 10;
   const offset = (page - 1) * limit;
 
-  const sortField = searchParams.get("_sort") || "nom";
-  const sortOrder = searchParams.get("_order") === "desc" ? "DESC" : "ASC";
-  const searchTerm = searchParams.get("q") || "";
-  const role = searchParams.get("b") || "";
+  const sortField = searchParams.get("sort") || "nom";
+  const sortOrder = searchParams.get("order") === "desc" ? "DESC" : "ASC";
+  const searchTerm = searchParams.get("search") || "";
+  const role = searchParams.get("role") || "";
 
-  if (role == "") {
-    try {
-      const db = await connectDB();
-
-      const [rows] = await db.query(
-        `SELECT u.nom, u.prenom, u.username, u.mdp, u.matricule, u.telephone, u.sexe, u.role, u.status, n.nom_niveau FROM utilisateur u LEFT JOIN niveau n ON u.id_niveau = n.id_niveau 
-         WHERE u.nom LIKE ? OR u.prenom LIKE ? OR u.matricule LIKE ? OR u.username LIKE ? 
-         ORDER BY \`${sortField}\` ${sortOrder}
-         LIMIT ? OFFSET ?`,
-        [
-          `%${searchTerm}%`,
-          `%${searchTerm}%`,
-          `%${searchTerm}%`,
-          `%${searchTerm}%`,
-          limit,
-          offset,
-        ]
-      );
-
-      return NextResponse.json(rows);
-    } catch (err) {
-      console.error("Erreur API Gestion GET:", err);
-      return NextResponse.json(
-        { error: "Erreur lors de la récupération" },
-        { status: 500 }
-      );
-    }
-  } else {
-    try {
-      const db = await connectDB();
-
-      const [rows] = await db.query(
-        `SELECT u.nom, u.prenom, u.username, u.mdp, u.matricule, u.telephone, u.sexe, u.role, u.status, n.nom_niveau FROM utilisateur u LEFT JOIN niveau n ON u.id_niveau = n.id_niveau  
-         WHERE u.role LIKE ? AND (u.nom LIKE ? OR u.prenom LIKE ? OR u.matricule LIKE ? OR u.username LIKE ?) 
-         ORDER BY \`${sortField}\` ${sortOrder}
-         LIMIT ? OFFSET ?`,
-        [
-          `%${role}%`,
-          `%${searchTerm}%`,
-          `%${searchTerm}%`,
-          `%${searchTerm}%`,
-          `%${searchTerm}%`,
-          limit,
-          offset,
-        ]
-      );
-
-      return NextResponse.json(rows);
-    } catch (err) {
-      console.error("Erreur API Gestion GET:", err);
-      return NextResponse.json(
-        { error: "Erreur lors de la récupération" },
-        { status: 500 }
-      );
-    }
-  }
-}
-
-export async function POST(request) {
-  const {
-    nom,
-    prenom,
-    username,
-    sexe,
-    matricule,
-    mdp,
-    email,
-    tel,
-    niveau,
-    role,
-  } = await request.json();
+  // Validation simple des colonnes pour éviter les injections SQL sur le ORDER BY
+  const allowedSortFields = ["nom", "prenom", "username", "matricule", "role", "status"];
+  const safeSortField = allowedSortFields.includes(sortField) ? sortField : "nom";
 
   try {
     const db = await connectDB();
-    let query1 = `INSERT INTO utilisateur (nom, prenom, username, sexe, matricule, mdp, email, telephone, id_niveau, role, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active') `;
-    let params1 = [
-      nom,
-      prenom,
-      username,
-      sexe,
-      matricule,
-      mdp,
-      email,
-      tel,
-      niveau,
-      role,
-    ];
-    let query2 = `INSERT INTO utilisateur (nom, prenom, username, sexe, matricule, mdp, email, telephone, role, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Active') `;
-    let params2 = [
-      nom,
-      prenom,
-      username,
-      sexe,
-      matricule,
-      mdp,
-      email,
-      tel,
-      role,
-    ];
-    if (niveau == "" || niveau == null) {
-      await db.execute(query2, params2);
-      return NextResponse.json({ success: true });
-    } else {
-      await db.execute(query1, params1);
-      return NextResponse.json({ success: true });
+
+    // Construction dynamique de la clause WHERE
+    let whereClauses = [];
+    let params = [];
+
+    if (searchTerm) {
+      params.push(`%${searchTerm}%`);
+      whereClauses.push(`(u.nom ILIKE $${params.length} OR u.prenom ILIKE $${params.length} OR u.matricule ILIKE $${params.length} OR u.username ILIKE $${params.length})`);
     }
+
+    if (role) {
+      params.push(role);
+      whereClauses.push(`u.role = $${params.length}`);
+    }
+
+    const whereSQL = whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
+
+    // Requête pour compter le nombre total d'éléments (essentiel pour la pagination frontend !)
+    const countResult = await db.query(
+      `SELECT COUNT(*) FROM utilisateur u ${whereSQL}`,
+      params
+    );
+    const totalItems = parseInt(countResult.rows[0].count, 10);
+    const totalPages = Math.ceil(totalItems / limit);
+
+    // Requête principale
+    params.push(limit, offset);
+    const mainQuery = `
+      SELECT u.nom, u.prenom, u.username, u.matricule, u.telephone, u.sexe, u.role, u.status, u.email, n.nom_niveau, u.id_niveau 
+      FROM utilisateur u 
+      LEFT JOIN niveau n ON u.id_niveau = n.id_niveau 
+      ${whereSQL}
+      ORDER BY u.${safeSortField} ${sortOrder}
+      LIMIT $${params.length - 1} OFFSET $${params.length}
+    `;
+
+    const result = await db.query(mainQuery, params);
+
+    return NextResponse.json({
+      utilisateurs: result.rows,
+      totalPages,
+    });
+  } catch (err) {
+    console.error("Erreur API Gestion GET:", err);
+    return NextResponse.json({ error: "Erreur lors de la récupération" }, { status: 500 });
+  }
+}
+
+// POST — Ajouter un utilisateur
+export async function POST(request) {
+  try {
+    const { nom, prenom, username, sexe, matricule, mdp, email, tel, niveau, role } = await request.json();
+    const db = await connectDB();
+
+    const query = `
+      INSERT INTO utilisateur (nom, prenom, username, sexe, matricule, mdp, email, telephone, id_niveau, role, status) 
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'Active')
+    `;
+    const params = [nom, prenom, username, sexe, matricule, mdp, email, tel, niveau || null, role];
+
+    await db.query(query, params);
+    return NextResponse.json({ success: true }, { status: 201 });
   } catch (error) {
-    console.error(error);
+    console.error("Erreur POST:", error);
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }
 }
 
+// DELETE — Supprimer un utilisateur
 export async function DELETE(request) {
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
 
+  if (!id) {
+    return NextResponse.json({ error: "ID requis" }, { status: 400 });
+  }
+
   try {
     const db = await connectDB();
-    await db.execute("DELETE FROM utilisateurs WHERE matricule = ?", [id]);
+    await db.query("DELETE FROM utilisateur WHERE matricule = $1", [id]);
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error(error);
+    console.error("Erreur DELETE:", error);
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }
 }
 
+// PUT — Modifier un utilisateur ou modifier son statut d'activation
 export async function PUT(request) {
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
   const action = searchParams.get("action");
-  
-  // Gestion de l'activation/désactivation
-  if (action === "ACTIVATION" || action === "DESACTIVATION") {
-    try {
-      const db = await connectDB();
-      const newStatus = action === "ACTIVATION" ? "Active" : "Desactive";
-      
-      await db.execute(
-        "UPDATE utilisateur SET status = ? WHERE matricule = ?",
-        [newStatus, id]
-      );
-      
-      return NextResponse.json({ success: true });
-    } catch (error) {
-      console.error(error);
-      return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
-    }
+
+  if (!id) {
+    return NextResponse.json({ error: "ID requis" }, { status: 400 });
   }
-  
-  // Gestion de la modification normale
-  const { nom, prenom, username, sexe, mdp, email, tel, niveau, role } =
-    await request.json();
 
   try {
     const db = await connectDB();
-    
-    // Commencez par construire les parties de la requête
-    let query = "UPDATE utilisateur SET nom = ?, prenom = ?, username = ?, sexe = ?, email = ?, telephone = ?";
-    let params = [nom, prenom, username, sexe, email, tel];
-    
-    // Ajoutez le mot de passe seulement s'il est fourni
+
+    // 1. Activation / Désactivation
+    if (action === "ACTIVATION" || action === "DESACTIVATION") {
+      const newStatus = action === "ACTIVATION" ? "Active" : "Desactive";
+      await db.query("UPDATE utilisateur SET status = $1 WHERE matricule = $2", [newStatus, id]);
+      return NextResponse.json({ success: true });
+    }
+
+    // 2. Modification classique
+    const { nom, prenom, username, sexe, mdp, email, tel, niveau, role } = await request.json();
+
+    let query = `
+      UPDATE utilisateur 
+      SET nom = $1, prenom = $2, username = $3, sexe = $4, email = $5, telephone = $6, role = $7, id_niveau = $8
+    `;
+    let params = [nom, prenom, username, sexe, email, tel, role, niveau || null];
+
     if (mdp) {
-      query += ", mdp = ?";
-      params.push(mdp);
+      query += `, mdp = $9 WHERE matricule = $10`;
+      params.push(mdp, id);
+    } else {
+      query += ` WHERE matricule = $9`;
+      params.push(id);
     }
-    
-    // Ajoutez le niveau seulement s'il est fourni
-    if (niveau) {
-      query += ", id_niveau = ?";
-      params.push(niveau);
-    }
-    
-    // Ajoutez toujours le rôle et l'ID à la fin
-    query += ", role = ? WHERE matricule = ?";
-    params.push(role, id);
-    
-    await db.execute(query, params);
+
+    await db.query(query, params);
     return NextResponse.json({ success: true });
-    
   } catch (error) {
-    console.error(error);
+    console.error("Erreur PUT:", error);
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 });
   }
 }

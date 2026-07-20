@@ -1,8 +1,11 @@
-'use client';
+"use client";
 import { useEffect, useState, useRef } from 'react';
 import { Image as ImageIcon, XCircle, Send, Bell } from "lucide-react";
 import "@/css/annonce.css";
 import Layout from "@/component/admin/Layout";
+import { io } from "socket.io-client";
+
+let socket;
 
 export default function AnnoncePage() {
   const [role, setRole] = useState('');
@@ -31,6 +34,54 @@ export default function AnnoncePage() {
     }
   };
 
+  // 1. Initialisation du Socket
+  useEffect(() => {
+    const socketInitializer = async () => {
+      await fetch("/api/socket");
+      
+      socket = io({
+        path: "/api/socket",
+      });
+
+      socket.on("connect", () => {
+        console.log("Connecté au serveur Socket !");
+      });
+
+      // Écoute des messages en temps réel
+      socket.on("receive-message", (newMessage) => {
+        setAnnonces((prev) => {
+          // Évite le doublon si l'annonceur reçoit son propre message via le socket
+          const alreadyExists = prev.some((ann) => ann.id_annonce === newMessage.id_annonce);
+          if (alreadyExists) return prev;
+          return [...prev, newMessage];
+        });
+        setTimeout(scrollToBottom, 100);
+      });
+
+      // Écoute des modifications (Correction de la clé : id_annonce)
+      socket.on("message-edited", (data) => {
+        setAnnonces((prev) =>
+          prev.map((annonce) =>
+            annonce.id_annonce === data.id_annonce 
+              ? { ...annonce, contenu_annonce: data.contenu_annonce } 
+              : annonce
+          )
+        );
+      });
+
+      // Écoute des suppressions (Correction de la clé : id_annonce)
+      socket.on("message-deleted", (data) => {
+        setAnnonces((prev) => prev.filter((annonce) => annonce.id_annonce !== data.id_annonce));
+      });
+    };
+
+    socketInitializer();
+
+    return () => {
+      if (socket) socket.disconnect();
+    };
+  }, []);
+
   useEffect(() => {
     const storedUsername = localStorage.getItem('username');
     const storedMatricule = localStorage.getItem('matricule');
@@ -38,32 +89,23 @@ export default function AnnoncePage() {
     const storedChoise = localStorage.getItem('choixannonce');
     
     if (storedUsername || storedMatricule) {
-      setMatricule(matricule)
+      setMatricule(storedMatricule); // Correction ici: storedMatricule au lieu de matricule
       setUsername(storedUsername);
       setRole(storedRole);
       setFormData((prev) => ({ ...prev, envoyeur: storedMatricule }));
     }
-    
-    if (storedChoise === 'null') {
-      fetchAnnonce(storedRole);
-      setSection(storedRole);
-    } else {
-      fetchAnnonce(storedChoise);
-      setSection(storedChoise);
+
+    const targetSection = storedChoise === 'null' ? storedRole : storedChoise;
+    if (targetSection) {
+      setSection(targetSection);
+      fetchAnnonce(targetSection);
+      
+      if (socket) {
+        socket.emit("join-room", targetSection);
+      }
     }
 
     setTimeout(scrollToBottom, 100);
-  }, []);
-
-  // Actualiser les annonces périodiquement
-  useEffect(() => {
-    if (!section) return;
-
-    const interval = setInterval(() => {
-      fetchAnnonce(section);
-    }, 10000); // Actualiser toutes les 10 secondes pour les annonces
-
-    return () => clearInterval(interval);
   }, [section]);
 
   const handleChange = (e) => {
@@ -107,16 +149,21 @@ export default function AnnoncePage() {
       }
       
       const saved = await res.json();
-      setAnnonces([...annonces, saved]);
-      setTimeout(scrollToBottom, 100);
+      
+      // On l'ajoute localement immédiatement
+      setAnnonces((prev) => {
+        const alreadyExists = prev.some((ann) => ann.id_annonce === saved.id_annonce);
+        if (alreadyExists) return prev;
+        return [...prev, saved];
+      });
+
       setFormData({ ...formData, annonce: '' });
       setFile(null);
       setPreview(null);
+      setTimeout(scrollToBottom, 100);
     } catch (err) {
       console.error('Erreur réseau ou JSON:', err.message);
     }
-    
-    setTimeout(scrollToBottom, 100);
   };
 
   const scrollToBottom = () => {
@@ -134,7 +181,7 @@ export default function AnnoncePage() {
         <div className="annonce-header">
           <div className="user-info">
             <div className="user-avatar">
-              {username.charAt(0).toUpperCase()}
+              {username ? username.charAt(0).toUpperCase() : "?"}
             </div>
             <div className="user-details">
               <span className="username">{username}</span>
@@ -147,16 +194,16 @@ export default function AnnoncePage() {
           </div>
         </div>
 
-        <div className="annonces-container" ref={annoncesEndRef}>
-          {annonces.map((annonce, index) => (
+        <div className="annonces-container">
+          {annonces.map((annonce) => (
             <div
-              key={index}
+              key={annonce.id_annonce} // Utilise l'id_annonce unique de ta base
               className={`annonce-wrapper ${annonce.username === username ? 'own-annonce' : 'other-annonce'}`}
             >
               <div className="annonce-content">
                 <div className="annonce-header-info">
                   <span className="annonce-sender">{annonce.username}</span>
-                  <span className="annonce-time">{new Date(annonce.date_envoye).toLocaleString()}</span>
+                  <span className="annonce-time">{new Date(annonce.date_envoye).toLocaleString("fr-FR")}</span>
                 </div>
                 
                 {annonce.contenu_annonce && <div className="annonce-text">{annonce.contenu_annonce}</div>}
@@ -175,6 +222,7 @@ export default function AnnoncePage() {
               </div>
             </div>
           ))}
+          <div ref={annoncesEndRef} />
         </div>
 
         <div className="annonce-form-container">
@@ -216,6 +264,7 @@ export default function AnnoncePage() {
               value={formData.annonce}
               onChange={handleChange}
               className="annonce-input"
+              required={!file} // Obligatoire seulement s'il n'y a pas d'image
             />
             
             <button type="submit" className="send-button">

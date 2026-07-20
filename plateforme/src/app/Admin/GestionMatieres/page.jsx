@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Plus, Search, Edit, Trash2, X, ChevronUp, ChevronDown } from "lucide-react";
 import Layout from "@/component/admin/Layout";
 import "@/css/GestionMatieres.css";
 
 export default function GestionMatieres() {
-  const [matieres, setMatieres] = useState([]);
+  // Liste complète brute reçue de l'API
+  const [allMatieres, setAllMatieres] = useState([]);
   const [niveaux, setNiveaux] = useState([]);
   const [enseignants, setEnseignants] = useState([]);
+  
   const [editingId, setEditingId] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({
@@ -19,7 +21,7 @@ export default function GestionMatieres() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [page, setPage] = useState(1);
-  const [limit] = useState(10);
+  const limit = 10;
   const [sortField, setSortField] = useState("nom_matiere");
   const [sortOrder, setSortOrder] = useState("asc");
   const [loading, setLoading] = useState(false);
@@ -49,31 +51,7 @@ export default function GestionMatieres() {
     try {
       const res = await fetch("/api/matieres");
       const data = await res.json();
-
-      // Filtrer et trier localement
-      let filtered = data.filter((m) =>
-        m.nom_matiere.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-
-      // Trier les données
-      filtered.sort((a, b) => {
-        if (sortField === "nom_matiere") {
-          return sortOrder === "asc" 
-            ? a.nom_matiere.localeCompare(b.nom_matiere)
-            : b.nom_matiere.localeCompare(a.nom_matiere);
-        } else if (sortField === "nom_niveau") {
-          return sortOrder === "asc" 
-            ? a.nom_niveau.localeCompare(b.nom_niveau)
-            : b.nom_niveau.localeCompare(a.nom_niveau);
-        } else if (sortField === "username") {
-          return sortOrder === "asc" 
-            ? a.username.localeCompare(b.username)
-            : b.username.localeCompare(a.username);
-        }
-        return 0;
-      });
-
-      setMatieres(filtered.slice((page - 1) * limit, page * limit));
+      setAllMatieres(data);
     } catch (err) {
       console.error("Erreur chargement matières:", err);
     } finally {
@@ -81,11 +59,51 @@ export default function GestionMatieres() {
     }
   };
 
+  // Chargement initial des données
   useEffect(() => {
     fetchEnseignants();
     fetchNiveaux();
     fetchMatieres();
-  }, [page, searchTerm, sortField, sortOrder]);
+  }, []);
+
+  // FILTRAGE ET TRI des matières côté client (très rapide et évite les requêtes inutiles)
+  const processedMatieres = useMemo(() => {
+    // 1. Filtrage par recherche
+    let result = allMatieres.filter((m) =>
+      m.nom_matiere.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (m.username && m.username.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (m.nom_niveau && m.nom_niveau.toLowerCase().includes(searchTerm.toLowerCase()))
+    );
+
+    // 2. Tri dynamique
+    result.sort((a, b) => {
+      let valA = a[sortField] || "";
+      let valB = b[sortField] || "";
+
+      if (sortField === "nom_matiere") {
+        valA = a.nom_matiere;
+        valB = b.nom_matiere;
+      } else if (sortField === "nom_niveau") {
+        valA = a.nom_niveau;
+        valB = b.nom_niveau;
+      } else if (sortField === "username") {
+        valA = a.username;
+        valB = b.username;
+      }
+
+      return sortOrder === "asc"
+        ? valA.localeCompare(valB)
+        : valB.localeCompare(valA);
+    });
+
+    return result;
+  }, [allMatieres, searchTerm, sortField, sortOrder]);
+
+  // PAGINATION sur les données filtrées
+  const paginatedMatieres = useMemo(() => {
+    const startIndex = (page - 1) * limit;
+    return processedMatieres.slice(startIndex, startIndex + limit);
+  }, [processedMatieres, page, limit]);
 
   const handleChange = (e) => {
     setFormData({
@@ -110,7 +128,7 @@ export default function GestionMatieres() {
       setFormData({ nom: "", id_niveau: "", matricule_prof: "" });
       setEditingId(null);
       setShowModal(false);
-      fetchMatieres();
+      fetchMatieres(); // Rafraîchit la liste brute
     } else {
       alert("❌ Erreur lors de l'enregistrement.");
     }
@@ -144,7 +162,7 @@ export default function GestionMatieres() {
       setSortField(field);
       setSortOrder("asc");
     }
-    setPage(1);
+    setPage(1); // Retour à la page 1 lors d'un tri
   };
 
   const sortIndicator = (field) => {
@@ -247,11 +265,11 @@ export default function GestionMatieres() {
             <Search size={18} />
             <input
               type="text"
-              placeholder="Rechercher une matière..."
+              placeholder="Rechercher une matière, enseignant, niveau..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
-                setPage(1);
+                setPage(1); // Toujours revenir à la première page lors d'une recherche
               }}
             />
           </div>
@@ -265,17 +283,17 @@ export default function GestionMatieres() {
             <thead>
               <tr>
                 <th>ID</th>
-                <th onClick={() => toggleSort("nom_matiere")}>
+                <th onClick={() => toggleSort("nom_matiere")} style={{ cursor: 'pointer' }}>
                   <div className="th-content">
                     Matière {sortIndicator("nom_matiere")}
                   </div>
                 </th>
-                <th onClick={() => toggleSort("nom_niveau")}>
+                <th onClick={() => toggleSort("nom_niveau")} style={{ cursor: 'pointer' }}>
                   <div className="th-content">
                     Niveau {sortIndicator("nom_niveau")}
                   </div>
                 </th>
-                <th onClick={() => toggleSort("username")}>
+                <th onClick={() => toggleSort("username")} style={{ cursor: 'pointer' }}>
                   <div className="th-content">
                     Enseignant {sortIndicator("username")}
                   </div>
@@ -284,7 +302,7 @@ export default function GestionMatieres() {
               </tr>
             </thead>
             <tbody>
-              {matieres.map((m) => (
+              {paginatedMatieres.map((m) => (
                 <tr key={m.id_matiere}>
                   <td>{m.id_matiere}</td>
                   <td>{m.nom_matiere}</td>
@@ -315,14 +333,14 @@ export default function GestionMatieres() {
             </tbody>
           </table>
           
-          {matieres.length === 0 && !loading && (
+          {paginatedMatieres.length === 0 && !loading && (
             <div className="no-data">Aucune matière trouvée</div>
           )}
         </div>
 
         {/* CARTES pour Mobile */}
         <div className="cards-container">
-          {matieres.map((m) => (
+          {paginatedMatieres.map((m) => (
             <div key={m.id_matiere} className="matiere-card">
               <div className="card-header">
                 <h4>{m.nom_matiere}</h4>
@@ -361,7 +379,7 @@ export default function GestionMatieres() {
         {/* Pagination */}
         <div className="pagination">
           <button 
-            onClick={() => setPage(page - 1)} 
+            onClick={() => setPage((prev) => Math.max(prev - 1, 1))} 
             disabled={page === 1}
             className="pagination-btn"
           >
@@ -369,12 +387,12 @@ export default function GestionMatieres() {
           </button>
           
           <div className="page-info">
-            Page {page}
+            Page {page} sur {Math.max(1, Math.ceil(processedMatieres.length / limit))}
           </div>
           
           <button
-            onClick={() => setPage(page + 1)}
-            disabled={matieres.length < limit}
+            onClick={() => setPage((prev) => prev + 1)}
+            disabled={page >= Math.ceil(processedMatieres.length / limit)}
             className="pagination-btn"
           >
             Suivant

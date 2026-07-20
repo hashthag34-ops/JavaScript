@@ -8,6 +8,7 @@ export async function GET(request) {
   const limit = parseInt(searchParams.get("_limit")) || 5;
   const offset = (page - 1) * limit;
 
+  // Sécuriser les champs de tri pour éviter les injections SQL
   const sortField = searchParams.get("_sort") || "id_attente";
   const sortOrder = searchParams.get("_order") === "desc" ? "DESC" : "ASC";
   const searchTerm = searchParams.get("q") || "";
@@ -16,8 +17,7 @@ export async function GET(request) {
   try {
     const db = await connectDB();
     
-    // Requête unique avec jointure LEFT JOIN
-    let query = `SELECT a.*, n.nom_niveau FROM attentes a LEFT JOIN niveau n ON a.niveau_attente = n.id_niveau WHERE (a.nom_attente LIKE ? OR a.prenom_attente LIKE ? OR a.matricule_attente LIKE ? OR a.username_attente LIKE ?) `;
+    let query = `SELECT a.*, n.nom_niveau FROM attentes a LEFT JOIN niveau n ON a.niveau_attente = n.id_niveau WHERE (a.nom_attente LIKE $1 OR a.prenom_attente LIKE $2 OR a.matricule_attente LIKE $3 OR a.username_attente LIKE $4)`;
     
     let params = [
       `%${searchTerm}%`,
@@ -26,20 +26,24 @@ export async function GET(request) {
       `%${searchTerm}%`
     ];
     
-    // Ajouter le filtre de rôle si spécifié
+    // Si role est renseigné, on prend la longueur actuelle du tableau + 1 pour avoir le bon paramètre ($5)
     if (role) {
-      query += ` AND a.role_attente LIKE ? `;
       params.push(`%${role}%`);
+      query += ` AND a.role_attente LIKE $${params.length}`;
     }
     
-    // Ajouter le tri et la pagination
-    query += ` ORDER BY a.\`${sortField}\` ${sortOrder} LIMIT ? OFFSET ?`;
-    params.push(limit, offset);
-    
-    const [rows] = await db.query(query, params);
-    console.log(rows[0]);
+    // On ajoute dynamiquement le LIMIT et OFFSET selon la taille actuelle de params
+    params.push(limit);
+    const limitIndex = params.length;
 
-    return NextResponse.json(rows);
+    params.push(offset);
+    const offsetIndex = params.length;
+    
+    query += ` ORDER BY a."${sortField}" ${sortOrder} LIMIT $${limitIndex} OFFSET $${offsetIndex}`;
+    
+    const result = await db.query(query, params);
+
+    return NextResponse.json(result.rows);
   } catch (err) {
     console.error("Erreur API Inscription GET:", err);
     return NextResponse.json(
@@ -62,8 +66,8 @@ export async function POST(request) {
       return NextResponse.json({ error: "Champs manquants" }, { status: 400 });
     }
 
-    const [] = await db.query(
-      "INSERT INTO attentes (matricule_attente, nom_attente, prenom_attente, username_attente, role_attente, mdp_attente, email_attente, telephone_attente, sexe_attente, status_attente, niveau_attente) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?,'',?)",
+    const result = await db.query(
+      "INSERT INTO attentes (matricule_attente, nom_attente, prenom_attente, username_attente, role_attente, mdp_attente, email_attente, telephone_attente, sexe_attente, status_attente, niveau_attente) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, '', $10)",
       [matricule, nom, prenom, username, role, mdp, email, tel, sexe, niveau]
     );
 
@@ -88,7 +92,7 @@ export async function DELETE(request) {
 
   try {
     const db = await connectDB();
-    await db.execute("DELETE FROM attentes WHERE id_attente = ?", [id]);
+    await db.query("DELETE FROM attentes WHERE id_attente = $1", [id]);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error(error);

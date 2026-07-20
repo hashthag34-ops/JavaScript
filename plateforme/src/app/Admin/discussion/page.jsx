@@ -1,8 +1,11 @@
 'use client';
 import { useEffect, useState, useRef } from 'react';
+import { io } from "socket.io-client"; // 1. Importer Socket.io Client
 import { Image as ImageIcon, XCircle, Send, Edit, Trash2, X, Check } from "lucide-react";
 import "@/css/discu.css";
 import Layout from "@/component/admin/Layout";
+
+let socket; // Variable persistante hors du rendu pour le socket
 
 export default function AdminPage() {
   const [role, setRole] = useState('');
@@ -15,24 +18,66 @@ export default function AdminPage() {
   const [preview, setPreview] = useState(null);
   const [editingMessageId, setEditingMessageId] = useState(null);
   const [editText, setEditText] = useState('');
-  const [formData, setFormData] = useState({
-    role: '',
-    nom: '',
-    message: '',
-  });
+  const [formData, setFormData] = useState({ role: '', nom: '', message: '' });
 
+  // Récupérer les messages initiaux depuis l'API
   const fetchMessage = async (messageParam) => {
     try {
-      const params = new URLSearchParams({ groupe: messageParam});
+      const params = new URLSearchParams({ groupe: messageParam });
       const res = await fetch(`/api/messages/message?${params.toString()}`);
       if (!res.ok) throw new Error("Erreur réseau");
       const data = await res.json();
       setMessages(data);
+      setTimeout(scrollToBottom, 100);
     } catch (err) {
       console.error("Erreur dans fetchMessage:", err);
     }
   };
 
+  // 1. Initialisation du Socket
+  useEffect(() => {
+    const socketInitializer = async () => {
+      // Appelle la route pour s'assurer que le serveur Socket est démarré
+      await fetch("/api/socket");
+      
+      socket = io({
+        path: "/api/socket",
+      });
+
+      socket.on("connect", () => {
+        console.log("Connecté au serveur Socket !");
+      });
+
+      // Écoute des messages en temps réel
+      socket.on("receive-message", (newMessage) => {
+        setMessages((prev) => [...prev, newMessage]);
+        setTimeout(scrollToBottom, 100);
+      });
+
+      // Écoute des modifications
+      socket.on("message-edited", (data) => {
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id_mess === data.id_mess ? { ...msg, contenu_mess: data.contenu_mess } : msg
+          )
+        );
+      });
+
+      // Écoute des suppressions
+      socket.on("message-deleted", (data) => {
+        setMessages((prev) => prev.filter((msg) => msg.id_mess !== data.id_mess));
+      });
+    };
+
+    socketInitializer();
+
+    // Nettoyage lors du démontage du composant
+    return () => {
+      if (socket) socket.disconnect();
+    };
+  }, []);
+
+  // 2. Gestion des Rooms quand la "section" change
   useEffect(() => {
     const storedUsername = localStorage.getItem('username');
     const storedRole = localStorage.getItem('role');
@@ -46,25 +91,16 @@ export default function AdminPage() {
       setFormData((prev) => ({ ...prev, nom: storedMatricule }));
     }
     
-    if (storedChoise === 'null') {
-      fetchMessage(storedRole);
-      setSection(storedRole);
-    } else {
-      fetchMessage(storedChoise);
-      setSection(storedChoise);
+    const targetSection = storedChoise === 'null' ? storedRole : storedChoise;
+    if (targetSection) {
+      setSection(targetSection);
+      fetchMessage(targetSection);
+      
+      // Rejoindre le salon correspondant sur le WebSocket
+      if (socket) {
+        socket.emit("join-room", targetSection);
+      }
     }
-
-    setTimeout(scrollToBottom, 100);
-  }, []);
-
-  useEffect(() => {
-    if (!section) return;
-
-    const interval = setInterval(() => {
-      fetchMessage(section);
-    }, 5000);
-
-    return () => clearInterval(interval);
   }, [section]);
 
   const handleChange = (e) => {
@@ -84,10 +120,13 @@ export default function AdminPage() {
     setPreview(null);
   };
 
+  // Soumission HTTP classique (qui va ensuite trigger le WebSocket côté serveur)
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!formData.message.trim() && !file) return;
+
     const formDataToSend = new FormData();
-    formDataToSend.append('username', formData.nom || 'Anonyme');
+    formDataToSend.append('username', matricule || 'Anonyme');
     formDataToSend.append('message', formData.message);
     formDataToSend.append('section', section);
     
@@ -101,23 +140,16 @@ export default function AdminPage() {
         body: formDataToSend,
       });
       
-      if (!res.ok) {
-        const errorText = await res.text();
-        console.error('Erreur API:', errorText);
-        return;
-      }
+      if (!res.ok) return;
       
-      const saved = await res.json();
-      setMessages([...messages, saved]);
-      setTimeout(scrollToBottom, 100);
+      // Optionnel : l'événement socket est envoyé par l'API (Étape 3),
+      // donc le "receive-message" va s'occuper d'ajouter le message à l'écran tout seul !
       setFormData({ ...formData, message: '' });
       setFile(null);
       setPreview(null);
     } catch (err) {
-      console.error('Erreur réseau ou JSON:', err.message);
+      console.error('Erreur d\'envoi:', err.message);
     }
-    
-    setTimeout(scrollToBottom, 100);
   };
 
   const handleEdit = (message) => {
@@ -134,27 +166,20 @@ export default function AdminPage() {
     try {
       const res = await fetch(`/api/messages/message?id=${messageId}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: editText }),
       });
 
-      if (!res.ok) {
-        const errorText = await res.text();
-        console.error('Erreur API:', errorText);
-        return;
-      }
+      if (!res.ok) return;
 
-      // Mettre à jour localement le message modifié
+      // Mis à jour en local immédiatement ou géré par l'event "message-edited" reçu du serveur
       setMessages(messages.map(msg => 
-        msg.id_mess === messageId ? { ...msg, message: editText } : msg
+        msg.id_mess === messageId ? { ...msg, contenu_mess: editText } : msg
       ));
-      
       setEditingMessageId(null);
       setEditText('');
     } catch (err) {
-      console.error('Erreur lors de la modification:', err);
+      console.error('Erreur modification:', err);
     }
   };
 
@@ -166,16 +191,12 @@ export default function AdminPage() {
         method: 'DELETE',
       });
 
-      if (!res.ok) {
-        const errorText = await res.text();
-        console.error('Erreur API:', errorText);
-        return;
-      }
+      if (!res.ok) return;
 
-      // Supprimer le message localement
+      // Mis à jour localement
       setMessages(messages.filter(msg => msg.id_mess !== messageId));
     } catch (err) {
-      console.error('Erreur lors de la suppression:', err);
+      console.error('Erreur suppression:', err);
     }
   };
 

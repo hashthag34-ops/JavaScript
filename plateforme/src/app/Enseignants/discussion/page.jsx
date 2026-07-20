@@ -8,7 +8,7 @@ export default function AdminPage() {
   const [role, setRole] = useState('');
   const [section, setSection] = useState('');
   const [messages, setMessages] = useState([]);
-  const [username, setUsername] = useState('');
+  const [matricule, setMatricule] = useState('');
   const messagesEndRef = useRef(null);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -44,7 +44,7 @@ export default function AdminPage() {
     const storedChoise = localStorage.getItem('choixdiscu');
     
     if (storedUsername) {
-      setUsername(storedUsername);
+      setMatricule(storedMatricule);
       setRole(storedRole);
       setFormData((prev) => ({ ...prev, nom: storedMatricule }));
     }
@@ -90,7 +90,7 @@ export default function AdminPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const formDataToSend = new FormData();
-    formDataToSend.append('username', formData.nom || 'Anonyme');
+    formDataToSend.append('username', matricule || 'Anonyme');
     formDataToSend.append('message', formData.message);
     formDataToSend.append('section', section);
     

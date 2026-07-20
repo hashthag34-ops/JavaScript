@@ -11,7 +11,7 @@ export const config = {
 
 export default async function handler(req, res) {
   const { method, query } = req;
-  const { courseId } = query; // Correction ici: 'id' -> 'courseId'
+  const { courseId } = query;
 
   // Méthode DELETE pour supprimer un cours
   if (method === "DELETE") {
@@ -33,6 +33,17 @@ export default async function handler(req, res) {
     .json({ success: false, message: "Méthode non autorisée" });
 }
 
+// 🌐 Fonction utilitaire pour émettre l'événement Socket.io à tout le monde
+function emitCoursUpdate(res) {
+  const io = res.socket?.server?.io;
+  if (io) {
+    console.log("📢 Diffusion de l'événement 'cours-mis-a-jour' via Socket.io");
+    io.emit("cours-mis-a-jour"); // Envoie à tous les clients connectés
+  } else {
+    console.log("⚠️ Instance Socket.io non trouvée sur le serveur");
+  }
+}
+
 // Gestion de la requête DELETE (suppression)
 async function handleDeleteRequest(req, res, courseId) {
   if (!courseId) {
@@ -45,21 +56,19 @@ async function handleDeleteRequest(req, res, courseId) {
   try {
     const db = await connectDB();
 
-    // Vérifier d'abord si le cours existe
-    const [existingCourse] = await db.query(
-      "SELECT * FROM cours WHERE id_cours = ?",
+    const result = await db.query(
+      "SELECT * FROM cours WHERE id_cours = $1",
       [courseId]
     );
 
-    if (existingCourse.length === 0) {
+    if (result.rows.length === 0) {
       return res
         .status(404)
         .json({ success: false, message: "Cours non trouvé" });
     }
 
-    const course = existingCourse[0];
+    const course = result.rows[0];
 
-    // Supprimer le fichier associé s'il existe
     if (course.fichier) {
       const filePath = path.join(
         process.cwd(),
@@ -71,8 +80,10 @@ async function handleDeleteRequest(req, res, courseId) {
       }
     }
 
-    // Supprimer le cours de la base de données
-    await db.query("DELETE FROM cours WHERE id_cours = ?", [courseId]);
+    await db.query("DELETE FROM cours WHERE id_cours = $1", [courseId]);
+
+    // 🟢 Diffusion de la mise à jour en temps réel
+    emitCoursUpdate(res);
 
     return res.status(200).json({
       success: true,
@@ -86,8 +97,6 @@ async function handleDeleteRequest(req, res, courseId) {
     });
   }
 }
-
-// Le reste du code API reste inchangé...
 
 // Gestion de la requête PUT (modification)
 async function handlePutRequest(req, res, courseId) {
@@ -115,43 +124,38 @@ async function handlePutRequest(req, res, courseId) {
     try {
       const db = await connectDB();
 
-      // Vérifier d'abord si le cours existe
-      const [existingCourse] = await db.query(
-        "SELECT * FROM cours WHERE id_cours = ?",
+      const result = await db.query(
+        "SELECT * FROM cours WHERE id_cours = $1",
         [courseId]
       );
 
-      if (existingCourse.length === 0) {
+      if (result.rows.length === 0) {
         return res
           .status(404)
           .json({ success: false, message: "Cours non trouvé" });
       }
 
-      const currentCourse = existingCourse[0];
-      // Vérifier que l'utilisateur a le droit de modifier ce cours
+      const currentCourse = result.rows[0]; // Correction ici (existingCourse -> result.rows[0])
+      
       const userMatricule = fields.uploadeur ? (Array.isArray(fields.uploadeur) ? fields.uploadeur[0] : fields.uploadeur) : null;
-      if (currentCourse.uploadeur !== userMatricule) {
+      if (currentCourse.matricule !== userMatricule) {
         return res.status(403).json({
           success: false,
           message: "Vous n'avez pas le droit de modifier ce cours",
         });
       }
 
-      // ⚠️ Extraire les champs
       const getField = (f) => (Array.isArray(f) ? f[0] : f);
       const titre = getField(fields.titre) || currentCourse.titre;
-      const matiere_id =
-        getField(fields.matiere_id) || currentCourse.matiere_id;
-      const annee = getField(fields.annee) || currentCourse.annee;
-      const uploadeur = getField(fields.uploadeur) || currentCourse.uploadeur;
+      const matiere_id = getField(fields.matiere_id) || currentCourse.id_matiere;
+      const annee = getField(fields.annee) || currentCourse.annee_scolaire;
+      const uploadeur = getField(fields.uploadeur) || currentCourse.matricule;
 
       let nomFichier = currentCourse.fichier;
       let fileChanged = false;
 
-      // Gestion du fichier s'il est fourni
       const file = files.fichier?.[0] || files.fichier;
       if (file && file.filepath) {
-        // Supprimer l'ancien fichier s'il existe
         if (currentCourse.fichier) {
           const oldFilePath = path.join(form.uploadDir, currentCourse.fichier);
           if (fs.existsSync(oldFilePath)) {
@@ -159,10 +163,7 @@ async function handlePutRequest(req, res, courseId) {
           }
         }
 
-        // ✅ Créer un nouveau nom propre pour le fichier
-        const extension = path.extname(
-          file.originalFilename || file.originalname || ""
-        );
+        const extension = path.extname(file.originalFilename || file.originalname || "");
         const titreSlug = titre
           .toLowerCase()
           .replace(/\s+/g, "_")
@@ -171,18 +172,19 @@ async function handlePutRequest(req, res, courseId) {
         nomFichier = `${titreSlug}_${anneeSlug}${extension}`;
         const newFilePath = path.join(form.uploadDir, nomFichier);
 
-        // Déplacer le nouveau fichier
         fs.renameSync(file.filepath, newFilePath);
         fileChanged = true;
       }
 
-      // Mettre à jour le cours dans la base de données
       await db.query(
         `UPDATE cours 
-         SET titre = ?, fichier = ?, id_matiere = ?, annee_scolaire = ?, matricule = ?, date_upload = NOW()
-         WHERE id_cours = ?`,
+         SET titre = $1, fichier = $2, id_matiere = $3, annee_scolaire = $4, matricule = $5, date_upload = NOW()
+         WHERE id_cours = $6`,
         [titre, nomFichier, matiere_id, annee, uploadeur, courseId]
       );
+
+      // 🟢 Diffusion de la mise à jour en temps réel
+      emitCoursUpdate(res);
 
       return res.status(200).json({
         success: true,
@@ -218,7 +220,6 @@ async function handlePostRequest(req, res) {
       return res.status(500).json({ success: false, message: "Erreur upload" });
     }
 
-    // ⚠️ Extraire les champs
     const getField = (f) => (Array.isArray(f) ? f[0] : f);
     const titre = getField(fields.titre);
     const matiere_id = getField(fields.matiere_id);
@@ -232,10 +233,7 @@ async function handlePostRequest(req, res) {
         .json({ success: false, message: "Fichier manquant ou incorrect" });
     }
 
-    // ✅ Créer un nom propre pour le fichier
-    const extension = path.extname(
-      file.originalFilename || file.originalname || ""
-    );
+    const extension = path.extname(file.originalFilename || file.originalname || "");
     const titreSlug = titre
       .toLowerCase()
       .replace(/\s+/g, "_")
@@ -245,14 +243,16 @@ async function handlePostRequest(req, res) {
     const newFilePath = path.join(form.uploadDir, nomFichier);
 
     try {
-      // Renommer le fichier
       fs.renameSync(file.filepath, newFilePath);
 
       const db = await connectDB();
       await db.query(
-        "INSERT INTO cours (titre, fichier, id_matiere, annee_scolaire, matricule) VALUES ( ?, ?, ?, ?, ?)",
+        "INSERT INTO cours (titre, fichier, id_matiere, annee_scolaire, matricule) VALUES ($1, $2, $3, $4, $5)",
         [titre, nomFichier, matiere_id, annee, uploadeur]
       );
+
+      // 🟢 Diffusion de la mise à jour en temps réel
+      emitCoursUpdate(res);
 
       return res.status(200).json({ success: true, filename: nomFichier });
     } catch (dbErr) {
