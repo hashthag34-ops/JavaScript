@@ -1,30 +1,30 @@
-import { connectDB } from "@/lib/db";
+import pool from "@/lib/db";
 import { NextResponse } from "next/server";
 
 export async function GET() {
   try {
-    const db = await connectDB();
+    
 
     // 1. Récupérer le nombre total d'étudiants
-    const totalEtudiantsRes = await db.query(
+    const totalEtudiantsRes = await pool.query(
       "SELECT COUNT(*) FROM utilisateur WHERE role = 'Etudiant'"
     );
     const totalEtudiants = parseInt(totalEtudiantsRes.rows[0].count, 10);
 
     // 2. Récupérer le nombre total d'enseignants
-    const totalProfsRes = await db.query(
+    const totalProfsRes = await pool.query(
       "SELECT COUNT(*) FROM utilisateur WHERE role = 'Prof'"
     );
     const totalProfs = parseInt(totalProfsRes.rows[0].count, 10);
 
     // 3. Récupérer le nombre total de matières
-    const totalMatieresRes = await db.query(
+    const totalMatieresRes = await pool.query(
       "SELECT COUNT(*) FROM matiere"
     );
     const totalMatieres = parseInt(totalMatieresRes.rows[0].count, 10);
 
     // 4. Répartition des étudiants par niveau (pour le graphique)
-    const repartitionRes = await db.query(`
+    const repartitionRes = await pool.query(`
       SELECT n.nom_niveau AS nom, COUNT(u.matricule) AS nombre 
       FROM niveau n
       LEFT JOIN utilisateur u ON u.id_niveau = n.id_niveau AND u.role = 'Etudiant'

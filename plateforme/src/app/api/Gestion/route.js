@@ -1,4 +1,4 @@
-import { connectDB } from "@/lib/db";
+import pool from "@/lib/db";
 import { NextResponse } from "next/server";
 
 // GET — Récupérer la liste des utilisateurs paginée et filtrée
@@ -19,7 +19,7 @@ export async function GET(request) {
   const safeSortField = allowedSortFields.includes(sortField) ? sortField : "nom";
 
   try {
-    const db = await connectDB();
+    
 
     // Construction dynamique de la clause WHERE
     let whereClauses = [];
@@ -38,7 +38,7 @@ export async function GET(request) {
     const whereSQL = whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
 
     // Requête pour compter le nombre total d'éléments (essentiel pour la pagination frontend !)
-    const countResult = await db.query(
+    const countResult = await pool.query(
       `SELECT COUNT(*) FROM utilisateur u ${whereSQL}`,
       params
     );
@@ -56,7 +56,7 @@ export async function GET(request) {
       LIMIT $${params.length - 1} OFFSET $${params.length}
     `;
 
-    const result = await db.query(mainQuery, params);
+    const result = await pool.query(mainQuery, params);
 
     return NextResponse.json({
       utilisateurs: result.rows,
@@ -72,7 +72,7 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const { nom, prenom, username, sexe, matricule, mdp, email, tel, niveau, role } = await request.json();
-    const db = await connectDB();
+    
 
     const query = `
       INSERT INTO utilisateur (nom, prenom, username, sexe, matricule, mdp, email, telephone, id_niveau, role, status) 
@@ -80,7 +80,7 @@ export async function POST(request) {
     `;
     const params = [nom, prenom, username, sexe, matricule, mdp, email, tel, niveau || null, role];
 
-    await db.query(query, params);
+    await pool.query(query, params);
     return NextResponse.json({ success: true }, { status: 201 });
   } catch (error) {
     console.error("Erreur POST:", error);
@@ -98,8 +98,8 @@ export async function DELETE(request) {
   }
 
   try {
-    const db = await connectDB();
-    await db.query("DELETE FROM utilisateur WHERE matricule = $1", [id]);
+    
+    await pool.query("DELETE FROM utilisateur WHERE matricule = $1", [id]);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Erreur DELETE:", error);
@@ -118,12 +118,12 @@ export async function PUT(request) {
   }
 
   try {
-    const db = await connectDB();
+    
 
     // 1. Activation / Désactivation
     if (action === "ACTIVATION" || action === "DESACTIVATION") {
       const newStatus = action === "ACTIVATION" ? "Active" : "Desactive";
-      await db.query("UPDATE utilisateur SET status = $1 WHERE matricule = $2", [newStatus, id]);
+      await pool.query("UPDATE utilisateur SET status = $1 WHERE matricule = $2", [newStatus, id]);
       return NextResponse.json({ success: true });
     }
 
@@ -144,7 +144,7 @@ export async function PUT(request) {
       params.push(id);
     }
 
-    await db.query(query, params);
+    await pool.query(query, params);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Erreur PUT:", error);

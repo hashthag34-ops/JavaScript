@@ -9,6 +9,7 @@ export default function AdminPage() {
   const [section, setSection] = useState('');
   const [messages, setMessages] = useState([]);
   const [matricule, setMatricule] = useState('');
+  const [username, setUsername] = useState('');
   const messagesEndRef = useRef(null);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -19,6 +20,8 @@ export default function AdminPage() {
     nom: '',
     message: '',
   });
+  const socketRef = useRef(null);
+  const sectionRef = useRef('');
 
   const fetchMessage = async (messageParam) => {
     try {
@@ -34,6 +37,7 @@ export default function AdminPage() {
 
   useEffect(() => {
     const storedUsername = localStorage.getItem('username');
+    setUsername(storedUsername || '');
     const storedRole = localStorage.getItem('role');
     const storedMatricule = localStorage.getItem('matricule');
     
@@ -60,16 +64,74 @@ export default function AdminPage() {
     setTimeout(scrollToBottom, 100);
   }, []);
 
+  // Garde la ref à jour à chaque changement de section
+  useEffect(() => {
+    sectionRef.current = section;
+  }, [section]);
+
+  // Initialisation unique du Socket
+  useEffect(() => {
+    const initSocket = async () => {
+      await fetch("/api/socket");
+
+      if (!socketRef.current) {
+        const socket = io({
+          path: "/api/socket",
+          transports: ["polling", "websocket"],
+        });
+
+        socket.on("connect", () => {
+          console.log("Connecté au WebSockets avec ID :", socket.id);
+          // On utilise la ref, pas le state capturé dans la closure
+          if (sectionRef.current) {
+            socket.emit("join-room", sectionRef.current);
+            console.log("ROOM =", sectionRef.current);
+          }
+        });
+
+        socket.on("receive-message", (newMessage) => {
+          console.log("Nouveau message reçu en temps réel :", newMessage);
+          setMessages((prev) => [...prev, newMessage]);
+          setTimeout(scrollToBottom, 100);
+        });
+
+        socket.on("message-edited", (data) => {
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id_mess === data.id_mess ? { ...msg, contenu_mess: data.contenu_mess } : msg
+            )
+          );
+        });
+
+        socket.on("message-deleted", (data) => {
+          setMessages((prev) => prev.filter((msg) => msg.id_mess !== data.id_mess));
+        });
+
+        socketRef.current = socket;
+      }
+    };
+
+    initSocket();
+
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+    };
+  }, []);
+
+  // Rejoindre la room dès que la section change
   useEffect(() => {
     if (!section) return;
 
-    const interval = setInterval(() => {
-      fetchMessage(section);
-    }, 5000);
+    fetchMessage(section);
 
-    return () => clearInterval(interval);
+    if (socketRef.current && socketRef.current.connected) {
+      socketRef.current.emit("join-room", section);
+    }
   }, [section]);
-
+  
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };

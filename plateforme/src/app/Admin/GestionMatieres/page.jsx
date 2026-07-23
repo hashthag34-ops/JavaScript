@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { Plus, Search, Edit, Trash2, X, ChevronUp, ChevronDown } from "lucide-react";
 import Layout from "@/component/admin/Layout";
-import "@/css/GestionMatieres.css";
+import "@/css/Gestion.css";
 
 export default function GestionMatieres() {
   // Liste complète brute reçue de l'API

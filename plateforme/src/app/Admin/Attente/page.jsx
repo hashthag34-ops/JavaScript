@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Search, CheckCircle, XCircle, ChevronUp, ChevronDown, UserCheck, UserX } from "lucide-react";
 import Layout from "@/component/admin/Layout";
-import "@/css/GestionAttente.css";
+import "@/css/Gestion.css";
 import { io } from "socket.io-client"; // 1. Importer Socket.io
 let socket;
 

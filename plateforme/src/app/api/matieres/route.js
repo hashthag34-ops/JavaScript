@@ -1,4 +1,4 @@
-import { connectDB } from '@/lib/db';
+import pool from '@/lib/db';
 
 // GET — récupérer la liste des matières avec le nom du niveau joint
 export async function GET(request) {
@@ -7,10 +7,10 @@ export async function GET(request) {
   const niveau = niveauParam ? parseInt(niveauParam, 10) : null;
 
   try {
-    const db = await connectDB();
+    
 
     if (!niveau) {
-      const result = await db.query(`
+      const result = await pool.query(`
         SELECT m.id_matiere, m.nom_matiere, e.matricule, m.id_niveau, e.username, n.nom_niveau 
         FROM utilisateur e 
         JOIN matiere m ON e.matricule = m.matricule 
@@ -19,7 +19,7 @@ export async function GET(request) {
       `);
       return Response.json(result.rows);
     } else {
-      const result = await db.query(`
+      const result = await pool.query(`
         SELECT m.id_matiere, m.nom_matiere, e.matricule, m.id_niveau, e.username, n.nom_niveau
         FROM utilisateur e 
         JOIN matiere m ON e.matricule = m.matricule
@@ -45,8 +45,8 @@ export async function POST(req) {
       return Response.json({ error: "Champs requis manquants" }, { status: 400 });
     }
 
-    const db = await connectDB();
-    const result = await db.query(
+    
+    const result = await pool.query(
       "INSERT INTO matiere (nom_matiere, id_niveau, matricule) VALUES ($1, $2, $3) RETURNING *",
       [nom, parseInt(id_niveau, 10), matricule_prof]
     );
@@ -80,8 +80,8 @@ export async function PUT(req) {
       return Response.json({ error: "Champs requis manquants" }, { status: 400 });
     }
 
-    const db = await connectDB();
-    await db.query(
+    
+    await pool.query(
       "UPDATE matiere SET nom_matiere = $1, matricule = $2, id_niveau = $3 WHERE id_matiere = $4",
       [nom, matricule_prof, parseInt(id_niveau, 10), parseInt(id, 10)]
     );
@@ -103,8 +103,8 @@ export async function DELETE(req) {
       return Response.json({ error: "ID requis" }, { status: 400 });
     }
 
-    const db = await connectDB();
-    await db.query("DELETE FROM matiere WHERE id_matiere = $1", [parseInt(id, 10)]);
+    
+    await pool.query("DELETE FROM matiere WHERE id_matiere = $1", [parseInt(id, 10)]);
     return Response.json({ message: "Matière supprimée" });
   } catch (err) {
     console.error("Erreur DELETE matiere:", err);

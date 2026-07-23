@@ -1,10 +1,10 @@
 
-import { connectDB } from '@/lib/db';
+import pool from '@/lib/db';
 // GET — Récupérer tous les niveaux
 export async function GET() {
   try {
-    const db = await connectDB();
-    const result = await db.query("SELECT * FROM niveau ORDER BY nom_niveau ASC");
+    
+    const result = await pool.query("SELECT * FROM niveau ORDER BY nom_niveau ASC");
     return Response.json(result.rows);
   } catch (err) {
     console.error("Erreur GET niveaux:", err);
@@ -22,8 +22,8 @@ export async function POST(req) {
   }
 
   try {
-    const db = await connectDB();
-    const result = await db.query("INSERT INTO niveaux (nom) VALUES ($1) RETURNING *", [nom]);
+    
+    const result = await pool.query("INSERT INTO niveaux (nom) VALUES ($1) RETURNING *", [nom]);
     return Response.json({ id: result.rows[0].id, nom });
   } catch (err) {
     console.error("Erreur POST niveau:", err);
@@ -43,8 +43,8 @@ export async function PUT(req) {
   }
 
   try {
-    const db = await connectDB();
-    await db.query("UPDATE niveaux SET nom = $1 WHERE id = $2", [nom, id]);
+    
+    await pool.query("UPDATE niveaux SET nom = $1 WHERE id = $2", [nom, id]);
     return Response.json({ message: "Niveau mis à jour" });
   } catch (err) {
     console.error("Erreur PUT niveau:", err);
@@ -62,8 +62,8 @@ export async function DELETE(req) {
   }
 
   try {
-    const db = await connectDB();
-    await db.query("DELETE FROM niveaux WHERE id = $1", [id]);
+    
+    await pool.query("DELETE FROM niveaux WHERE id = $1", [id]);
     return Response.json({ message: "Niveau supprimé" });
   } catch (err) {
     console.error("Erreur DELETE niveau:", err);

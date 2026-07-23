@@ -1,14 +1,14 @@
 "use client";
-
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import "@/css/login.css";
+import {setEmail,setMatricule,setNiveau,setIdniveau,setRole,setUsername} from "@/lib/controle";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [formData, setFormData] = useState({ matricule: "", password: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const navigate = useRouter();
 
   const handleChange = (e) => {
     setFormData((f) => ({ ...f, [e.target.name]: e.target.value }));
@@ -32,29 +32,24 @@ export default function LoginPage() {
       if (!res.ok) {
         throw new Error(data.message || "Erreur de connexion");
       }
-
+      
+      setEmail(data.email);
+      setMatricule(data.matricule);
+      setRole(data.role);
+      setUsername(data.username);
       if (data.role === "Admin") {
         console.log("Redirection Admin");
-        localStorage.setItem("matricule", data.matricule);
-        localStorage.setItem("username", data.username);
-        localStorage.setItem("role", data.role);
         localStorage.setItem("choixdiscu", "null");
-        router.push(`/Admin/discussion`);
+        navigate.push(`/Admin/discussion`);
       } else if (data.role === "Prof") {
         console.log("Redirection Prof");
-        localStorage.setItem("matricule", data.matricule);
-        localStorage.setItem("username", data.username);
-        localStorage.setItem("role", data.role);
         localStorage.setItem("choixdiscu", "null");
-        router.push(`/Enseignants/discussion`);
+        navigate.push(`/Enseignants/discussion`);
       } else if (data.role === "Etudiant") {
         console.log("Redirection Etudiant");
-        localStorage.setItem("matricule", data.matricule);
-        localStorage.setItem("username", data.username);
-        localStorage.setItem("niveau", data.niveau);
-        localStorage.setItem("id_niveau", data.id_niveau);
-        localStorage.setItem("role", data.role);
-        router.push(`/Etudiants/discussion`);
+        setIdniveau(data.id_niveau);
+        setNiveau(data.niveau);
+        navigate.push(`/Etudiants/discussion`);
       } else {
         setError("Rôle utilisateur inconnu");
       }

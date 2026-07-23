@@ -1,39 +1,63 @@
-/* Remove incorrect @import; keep Tailwind directives for PostCSS */
-/* stylelint-disable at-rule-no-unknown */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-/* stylelint-enable at-rule-no-unknown */
 
 :root {
-  --bg-dark-primary: #0f172a;   /* Noir / Anthracite très sombre */
-  --bg-dark-secondary: #1e293b; /* Gris foncé pour cartes/containers */
-  --text-main: #f8fafc;         /* Blanc cassé très lisible */
-  --text-muted: #94a3b8;        /* Gris clair pour dates/détails */
-  --border-dark: #334155;       /* Bordures subtiles */
-  --accent-blue: #3b82f6;       /* Bleu électrique pour boutons */
+  /* Palette de couleurs Messenger Pro Dark */
+  --bg-primary: #0b0e14;       /* Noir / Bleu nuit très sombre */
+  --bg-secondary: #161b22;     /* Surface des cartes et headers */
+  --bg-tertiary: #21262d;      /* Elements interactifs / bulles */
+  
+  --text-primary: #f0f6fc;     /* Blanc cassé très propre */
+  --text-secondary: #8b949e;   /* Gris neutre pour labels et dates */
+  
+  --accent-blue: #0084ff;      /* Bleu Messenger */
+  --accent-hover: #006aff;
+  --border-color: rgba(255, 255, 255, 0.08);
 }
 
+/* Reset de base */
+* {
+  box-sizing: border-box;
+}
+
+html,
 body {
-  background-color: var(--bg-dark-primary);
-  color: var(--text-main);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
-  margin: 0;
   padding: 0;
-  min-height: 100vh;
+  margin: 0;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Scrollbar sombre pour un rendu clean */
+/* Style globale pour la sélection de texte */
+::selection {
+  background-color: rgba(0, 132, 255, 0.3);
+  color: #ffffff;
+}
+
+/* Custom Scrollbar fluide */
 ::-webkit-scrollbar {
   width: 8px;
+  height: 8px;
 }
+
 ::-webkit-scrollbar-track {
-  background: #0f172a;
+  background: var(--bg-primary);
 }
+
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #30363d;
   border-radius: 4px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #484f58;
+}
+
+/* Fix rapide pour les inputs par défaut */
+input, textarea, button {
+  font-family: inherit;
 }

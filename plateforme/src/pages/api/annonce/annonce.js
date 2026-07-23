@@ -1,7 +1,7 @@
 import formidable from "formidable";
 import path from "path";
 import fs from "fs";
-import { connectDB } from "@/lib/db";
+import pool from "@/lib/db";
 
 export const config = {
   api: { bodyParser: false }, // Requis pour gérer formidable sur POST et PUT
@@ -12,14 +12,12 @@ export default async function handler(req, res) {
   const { method, query } = req;
   const messageId = query.id;
 
-  const db = await connectDB();
-
   // GET - Récupérer les annonces
   if (method === "GET") {
     const groupe = query.destinataire || "";
     try {
       // Correction de la requête PostgreSQL (en retirant le raccourci de déstructuration de tableau [rows] si non nécessaire, ou en l'adaptant)
-      const result = await db.query(
+      const result = await pool.query(
         "SELECT a.*, u.username FROM annonce a JOIN utilisateur u ON u.matricule = a.matricule WHERE a.destinataire LIKE $1 ORDER BY date_envoye ASC LIMIT 50",
         [`%${groupe}%`]
       );
@@ -61,7 +59,7 @@ export default async function handler(req, res) {
         }
 
         try {
-          const result = await db.query(
+          const result = await pool.query(
             "INSERT INTO annonce (matricule, contenu_annonce, file, date_envoye, destinataire) VALUES ($1, $2, $3, NOW(), $4) RETURNING *",
             [matricule, annonce, fileName, section]
           );
@@ -69,7 +67,7 @@ export default async function handler(req, res) {
           const savedRow = result.rows[0];
 
           // Récupérer le username pour l'affichage immédiat
-          const userQuery = await db.query("SELECT username FROM utilisateur WHERE matricule = $1", [matricule]);
+          const userQuery = await pool.query("SELECT username FROM utilisateur WHERE matricule = $1", [matricule]);
           const username = userQuery.rows[0]?.username || "Anonyme";
 
           const savedMessage = {
@@ -113,7 +111,7 @@ export default async function handler(req, res) {
 
         try {
           // 1. Récupérer l'annonce existante pour obtenir son "destinataire" (room)
-          const findAnnonce = await db.query("SELECT destinataire FROM annonce WHERE id_annonce = $1", [messageId]);
+          const findAnnonce = await pool.query("SELECT destinataire FROM annonce WHERE id_annonce = $1", [messageId]);
           if (findAnnonce.rows.length === 0) {
             res.status(404).json({ error: "Annonce introuvable" });
             return resolve();
@@ -121,7 +119,7 @@ export default async function handler(req, res) {
           const section = findAnnonce.rows[0].destinataire;
 
           // 2. Mettre à jour l'annonce
-          await db.query("UPDATE annonce SET contenu_annonce = $1 WHERE id_annonce = $2", [
+          await pool.query("UPDATE annonce SET contenu_annonce = $1 WHERE id_annonce = $2", [
             message,
             messageId,
           ]);
@@ -132,9 +130,9 @@ export default async function handler(req, res) {
 
           res.status(200).json({ success: true });
           return resolve();
-        } catch (dbErr) {
-          console.error("Erreur PUT /api/annonce :", dbErr);
-          res.status(500).json({ error: "Erreur modification", details: dbErr.message });
+        } catch (poolErr) {
+          console.error("Erreur PUT /api/annonce :", poolErr);
+          res.status(500).json({ error: "Erreur modification", details: poolErr.message });
           return resolve();
         }
       });
@@ -149,14 +147,14 @@ export default async function handler(req, res) {
 
     try {
       // 1. Trouver le destinataire pour cibler la room socket avant suppression
-      const findAnnonce = await db.query("SELECT destinataire FROM annonce WHERE id_annonce = $1", [messageId]);
+      const findAnnonce = await pool.query("SELECT destinataire FROM annonce WHERE id_annonce = $1", [messageId]);
       if (findAnnonce.rows.length === 0) {
         return res.status(404).json({ error: "Annonce introuvable" });
       }
       const section = findAnnonce.rows[0].destinataire;
 
       // 2. Supprimer l'annonce
-      await db.query("DELETE FROM annonce WHERE id_annonce = $1", [messageId]);
+      await pool.query("DELETE FROM annonce WHERE id_annonce = $1", [messageId]);
 
       if (io && section) {
         io.to(section).emit("message-deleted", { id_annonce: messageId });

@@ -5,6 +5,7 @@ import {
   Menu, X, MessageSquare, Users, Bell, BookOpen, 
   BarChart3, LogOut} from "lucide-react";
 import "@/css/header.css";
+import { setChoixA, setChoixD } from "@/lib/save";
 
 export default function Header() {
   const router = useRouter();
@@ -62,19 +63,21 @@ export default function Header() {
   const handleDiscuChange = (e) => {
     const selected = e.target.value;
     if (!selected) return;
-    localStorage.setItem("choixdiscu", selected);
+    setChoixD(selected);
+    console.log("Valeur sélectionnée:", selected);
     setIsMenuOpen(false);
     setActiveDropdown(null);
-    window.location.href = "/Admin/discussion";
+    router.push("/Admin/discussion");
   };
 
   const handleAnnonceChange = (e) => {
     const selected = e.target.value;
     if (!selected) return;
-    localStorage.setItem("choixannonce", selected);
+    setChoixA(selected);
+    console.log("Valeur sélectionnée:", selected);
     setIsMenuOpen(false);
     setActiveDropdown(null);
-    window.location.href = "/Admin/Annonce";
+    router.push("/Admin/Annonce");
   };
 
   const toggleDropdown = (dropdownName) => {

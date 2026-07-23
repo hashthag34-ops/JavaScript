@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Plus, Search, Edit, Trash2, Download, X, ChevronUp, ChevronDown, BookOpen, Upload, Filter } from "lucide-react";
 import Layout from "@/component/enseignants/Layout";
-import "@/css/GestionCours.css";
+import "@/css/Gestion.css";
 
 export default function GestionCoursEnseignants() {
   const [matricule, setMatricule] = useState("");

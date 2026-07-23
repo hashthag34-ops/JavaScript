@@ -1,15 +1,16 @@
-/* Container Principal */
+/* Container Principal type Messenger */
 .discussion-container {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 4rem);
-  max-width: 1000px;
-  margin: 0 auto;
-  background-color: #121824;
-  border: 1px solid #1e293b;
-  border-radius: 12px;
+  height: calc(100vh - 2rem);
+  max-width: 98%;
+  margin: 1rem auto;
+  background-color: #0b0e14;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
   overflow: hidden;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 /* Header */
@@ -17,9 +18,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem 1.5rem;
-  background-color: #1e293b;
-  border-bottom: 1px solid #334155;
+  padding: 1rem 1.25rem;
+  background-color: #161b22;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
 }
 
 .user-info {
@@ -29,16 +31,17 @@
 }
 
 .user-avatar {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #3b82f6, #6366f1);
+  background: linear-gradient(135deg, #0084ff 0%, #00c6ff 100%);
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: bold;
+  font-weight: 700;
   font-size: 1.1rem;
+  box-shadow: 0 2px 8px rgba(0, 132, 255, 0.3);
 }
 
 .user-details {
@@ -48,74 +51,85 @@
 
 .username {
   font-weight: 600;
-  color: #ffffff;
+  font-size: 0.95rem;
+  color: #f0f6fc;
 }
 
 .user-role {
-  font-size: 0.8rem;
-  color: #94a3b8;
+  font-size: 0.75rem;
+  color: #8b949e;
 }
 
 .discussion-title {
   font-weight: 600;
-  color: #f8fafc;
-  background-color: #0f172a;
-  padding: 0.4rem 0.8rem;
-  border-radius: 6px;
-  border: 1px solid #334155;
+  font-size: 0.85rem;
+  color: #58a6ff;
+  background-color: rgba(56, 139, 253, 0.1);
+  padding: 0.35rem 0.75rem;
+  border-radius: 20px;
+  border: 1px solid rgba(58, 139, 253, 0.2);
 }
 
-/* zone des messages */
+/* Zone de scroll des messages */
 .messages-container {
   flex: 1;
   overflow-y: auto;
-  padding: 1.5rem;
+  padding: 1.25rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  background-color: #0f172a;
+  gap: 0.75rem;
+  background-color: #0b0e14;
 }
 
+/* Structure globale d'un message */
 .message-wrapper {
   display: flex;
   align-items: flex-end;
   gap: 0.5rem;
-  max-width: 75%;
+  max-width: 70%;
+  position: relative;
 }
 
 .message-wrapper.own-message {
   align-self: flex-end;
-  flex-direction: row-reverse;
+  flex-direction: row;
 }
 
 .message-wrapper.other-message {
   align-self: flex-start;
 }
 
+/* Contenu des bulles */
 .message-content {
-  padding: 0.75rem 1rem;
-  border-radius: 12px;
-  background-color: #1e293b;
-  color: #f8fafc;
-  border: 1px solid #334155;
+  padding: 0.65rem 0.9rem;
+  border-radius: 18px;
+  font-size: 0.92rem;
+  line-height: 1.4;
   word-break: break-word;
 }
 
-/* Bulle pour ses propres messages */
-.own-message .message-content {
-  background-color: #2563eb;
-  border-color: #3b82f6;
-  color: #ffffff;
+/* Bulle destinataire */
+.other-message .message-content {
+  background-color: #21262d;
+  color: #f0f6fc;
+  border-bottom-left-radius: 4px;
 }
 
+/* Bulle envoyée (Style Messenger Blue) */
+.own-message .message-content {
+  background: linear-gradient(135deg, #0084ff, #006aff);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+/* Header à l'intérieur du message (Sender + Time) */
 .message-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 1rem;
-  font-size: 0.75rem;
-  margin-bottom: 0.3rem;
-  opacity: 0.8;
+  gap: 0.5rem;
+  font-size: 0.7rem;
+  margin-bottom: 0.2rem;
+  opacity: 0.75;
 }
 
 .message-sender {
@@ -123,32 +137,28 @@
 }
 
 .message-time {
-  font-size: 0.7rem;
+  font-size: 0.65rem;
 }
 
-.message-text {
-  font-size: 0.95rem;
-  line-height: 1.4;
-}
-
-/* Image preview dans la bulle */
+/* Images transmises */
 .message-image {
   margin-top: 0.5rem;
 }
 
 .image-preview {
   max-width: 100%;
-  max-height: 250px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  max-height: 280px;
+  border-radius: 12px;
+  object-fit: cover;
 }
 
-/* Boutons d'action (Modifier / Supprimer) */
+/* Boutons d'actions au survol */
 .message-actions {
   display: flex;
-  gap: 0.25rem;
+  align-items: center;
+  gap: 0.2rem;
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.15s ease-in-out;
 }
 
 .message-wrapper:hover .message-actions {
@@ -158,23 +168,26 @@
 .action-btn {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: #8b949e;
   padding: 0.3rem;
-  border-radius: 4px;
+  border-radius: 50%;
   cursor: pointer;
-  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s, color 0.2s;
 }
 
 .action-btn:hover {
-  color: #ffffff;
-  background-color: #334155;
+  background-color: #21262d;
+  color: #f0f6fc;
 }
 
 .delete-btn:hover {
-  color: #ef4444;
+  color: #f85149;
 }
 
-/* Zone d'édition de message */
+/* Édition de message */
 .edit-message-container {
   display: flex;
   align-items: center;
@@ -182,33 +195,31 @@
 }
 
 .edit-message-input {
-  background-color: #0f172a;
-  border: 1px solid #334155;
+  background-color: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   color: #ffffff;
-  padding: 0.4rem 0.6rem;
-  border-radius: 6px;
+  padding: 0.3rem 0.6rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
   outline: none;
 }
 
-.edit-confirm-btn {
-  color: #22c55e;
+.edit-confirm-btn, .edit-cancel-btn {
   background: none;
   border: none;
   cursor: pointer;
+  display: flex;
+  align-items: center;
 }
 
-.edit-cancel-btn {
-  color: #ef4444;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
+.edit-confirm-btn { color: #3fb950; }
+.edit-cancel-btn { color: #f85149; }
 
-/* Formulaire d'envoi bas de page */
+/* Zone de Saisie (Formulaire Bas) */
 .message-form-container {
-  padding: 1rem;
-  background-color: #1e293b;
-  border-top: 1px solid #334155;
+  padding: 0.75rem 1.25rem;
+  background-color: #161b22;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .image-preview-container {
@@ -218,41 +229,45 @@
 }
 
 .image-preview-small {
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   object-fit: cover;
   border-radius: 8px;
-  border: 1px solid #334155;
+  border: 1px solid #30363d;
 }
 
 .cancel-preview-btn {
   position: absolute;
   top: -6px;
   right: -6px;
-  background: #0f172a;
-  color: #ef4444;
+  background-color: #0b0e14;
+  color: #f85149;
   border: none;
   border-radius: 50%;
   cursor: pointer;
+  display: flex;
+  padding: 0;
 }
 
 .message-form {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
 }
 
 .file-input-label {
-  color: #94a3b8;
+  color: #0084ff;
   cursor: pointer;
   padding: 0.5rem;
-  border-radius: 8px;
-  transition: background 0.2s, color 0.2s;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s;
 }
 
 .file-input-label:hover {
-  color: #ffffff;
-  background-color: #334155;
+  background-color: rgba(0, 132, 255, 0.1);
 }
 
 .hidden {
@@ -261,36 +276,57 @@
 
 .message-input {
   flex: 1;
-  background-color: #0f172a;
-  border: 1px solid #334155;
-  color: #ffffff;
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
+  background-color: #21262d;
+  border: 1px solid transparent;
+  color: #f0f6fc;
+  padding: 0.65rem 1rem;
+  border-radius: 20px;
+  font-size: 0.9rem;
   outline: none;
-  transition: border-color 0.2s;
+  transition: border-color 0.2s, background-color 0.2s;
 }
 
 .message-input::placeholder {
-  color: #64748b;
+  color: #8b949e;
 }
 
 .message-input:focus {
-  border-color: #3b82f6;
+  border-color: #0084ff;
+  background-color: #161b22;
 }
 
 .send-button {
-  background-color: #2563eb;
-  color: #ffffff;
+  background-color: transparent;
+  color: #0084ff;
   border: none;
-  padding: 0.75rem;
-  border-radius: 8px;
+  padding: 0.5rem;
+  border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 0.2s;
+  transition: transform 0.15s ease, color 0.2s;
 }
 
 .send-button:hover {
-  background-color: #1d4ed8;
+  transform: scale(1.1);
+  color: #00c6ff;
+}
+
+/* Custom Scrollbar */
+.messages-container::-webkit-scrollbar {
+  width: 6px;
+}
+
+.messages-container::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.messages-container::-webkit-scrollbar-thumb {
+  background: #30363d;
+  border-radius: 10px;
+}
+
+.messages-container::-webkit-scrollbar-thumb:hover {
+  background: #484f58;
 }

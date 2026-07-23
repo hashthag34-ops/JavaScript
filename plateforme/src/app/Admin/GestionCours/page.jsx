@@ -1,11 +1,12 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { io } from "socket.io-client"; // 1. Importer Socket.io
+import { io } from "socket.io-client";
 import { Plus, Search, Edit, Trash2, Download, X, ChevronUp, ChevronDown, BookOpen, Upload, Filter } from "lucide-react";
 import Layout from "@/component/admin/Layout";
-import "@/css/GestionCours.css";
+import "@/css/Gestion.css";
+import {getMatricule} from "@/lib/controle";
 
-let socket; // Variable persistante pour l'instance globale du socket
+let socket;
 
 export default function GestionCoursAdmin() {
   const [matricule, setMatricule] = useState("");
@@ -25,7 +26,6 @@ export default function GestionCoursAdmin() {
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [showFilters, setShowFilters] = useState(false);
 
   const fileInputRef = useRef(null);
   const containerRef = useRef(null);
@@ -42,7 +42,7 @@ export default function GestionCoursAdmin() {
   // Init Socket.io
   useEffect(() => {
     const socketInitializer = async () => {
-      await fetch("/api/socket"); // Initialise le serveur WebSocket
+      await fetch("/api/socket");
       
       socket = io({
         path: "/api/socket",
@@ -52,9 +52,7 @@ export default function GestionCoursAdmin() {
         console.log("WebSocket connecté pour la gestion des cours !");
       });
 
-      // Écouteurs de mise à jour en temps réel
       socket.on("course-created", (newCourse) => {
-        // N'ajouter que si l'utilisateur consulte la matière correspondante (ou toutes)
         setCours((prev) => [newCourse, ...prev]);
       });
 
@@ -76,14 +74,12 @@ export default function GestionCoursAdmin() {
     };
   }, []);
 
-  // S'abonner au salon (room) du niveau dès qu'il change
   useEffect(() => {
     if (socket && selectedNiveau) {
       socket.emit("join-room", selectedNiveau.toString());
     }
   }, [selectedNiveau]);
 
-  // Charger les niveaux au démarrage
   const fetchNiveaux = async () => {
     try {
       const res = await fetch("/api/niveaux");
@@ -145,7 +141,7 @@ export default function GestionCoursAdmin() {
   };
 
   useEffect(() => {
-    const mat = localStorage.getItem("matricule");
+    const mat = getMatricule();
     if (mat) {
       setFormData((prev) => ({ ...prev, uploadeur: mat }));
       setMatricule(mat);
@@ -206,8 +202,6 @@ export default function GestionCoursAdmin() {
       if (result.success) {
         alert(editingId ? "Cours modifié avec succès !" : "Cours ajouté avec succès !");
         resetForm();
-        // Optionnel : L'UI va se rafraîchir d'elle-même grâce au Socket !
-        // Mais pour la personne qui fait l'action, on peut forcer un re-fetch par sécurité si besoin :
         fetchCours(selectedNiveau, selectedMatiere);
       } else {
         alert("Erreur lors de l'envoi.");
@@ -245,7 +239,6 @@ export default function GestionCoursAdmin() {
       
       if (result.success) {
         alert("Cours supprimé !");
-        // Mise à jour de l'état local (ou gérée par le socket)
         setCours((prev) => prev.filter((c) => c.id_cours !== id));
       } else {
         alert("Erreur lors de la suppression.");
@@ -264,7 +257,7 @@ export default function GestionCoursAdmin() {
       matiere_id: "",
       annee: "",
       fichier: null,
-      uploadeur: localStorage.getItem("matricule") || "",
+      uploadeur: matricule || "",
     });
     setNiveauChoisi("");
     if (fileInputRef.current) {
@@ -290,126 +283,28 @@ export default function GestionCoursAdmin() {
   return (
     <Layout>
       <div className="gestion-container" ref={containerRef}>
+        {/* HEADER */}
         <div className="gestion-header">
           <h2>
-            <BookOpen size={24} />
+            <BookOpen size={22} style={{ marginRight: "8px", verticalAlign: "middle" }} />
             Gestion des Cours
           </h2>
-          <button
-            className="add-btn"
-            onClick={() => {
-              setFormData({
-                titre: "",
-                niveau_id: "",
-                matiere_id: "",
-                annee: "",
-                fichier: null,
-                uploadeur: localStorage.getItem("matricule") || "",
-              });
-              setEditingId(null);
-              setShowModal(true);
-            }}
-          >
-            <Plus size={18} />
-            Ajouter un cours
-          </button>
+          <div className="header-stats" style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
+            <span className="stat-badge">{cours.length} Cours affichés</span>
+            <button
+              className="add-user-btn"
+              onClick={() => {
+                resetForm();
+                setShowModal(true);
+              }}
+            >
+              <Plus size={18} />
+              Ajouter un cours
+            </button>
+          </div>
         </div>
 
-        {/* MODAL FORM */}
-        {showModal && (
-          <div className="modal-overlay">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h3>{editingId ? "Modifier" : "Ajouter"} un cours</h3>
-                <button className="close-btn" onClick={resetForm}>
-                  <X size={20} />
-                </button>
-              </div>
-              
-              <form onSubmit={handleSubmit} className="cours-form">
-                <input type="hidden" name="uploadeur" value={formData.uploadeur} readOnly />
-
-                <div className="form-group">
-                  <label>Titre du cours</label>
-                  <input
-                    type="text"
-                    name="titre"
-                    placeholder="Titre du cours"
-                    value={formData.titre}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label>Matière</label>
-                  <select
-                    name="matiere_id"
-                    value={formData.matiere_id}
-                    onChange={handleChange}
-                    required
-                  >
-                    <option value="">-- Sélectionner une matière --</option>
-                    {modalmatieres.map((m) => (
-                      <option key={m.id_matiere} value={m.id_matiere}>
-                        {m.nom_matiere} {m.nom_niveau && `(${m.nom_niveau})`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {niveauChoisi && (
-                  <div className="niveau-info">
-                    <span>Niveau : </span>
-                    <strong>{niveauChoisi}</strong>
-                  </div>
-                )}
-
-                <div className="form-group">
-                  <label>Année scolaire</label>
-                  <input
-                    type="text"
-                    name="annee"
-                    placeholder="Ex: 2024-2025"
-                    value={formData.annee}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label>Fichier</label>
-                  <div 
-                    className="file-upload-area"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Upload size={24} />
-                    <p>{formData.fichier ? formData.fichier.name : "Cliquez pour choisir un fichier"}</p>
-                    <input
-                      type="file"
-                      name="fichier"
-                      ref={fileInputRef}
-                      onChange={handleChange}
-                      required={!editingId}
-                      className="hidden"
-                    />
-                  </div>
-                </div>
-
-                <div className="form-actions">
-                  <button type="button" className="cancel-btn" onClick={resetForm}>
-                    Annuler
-                  </button>
-                  <button type="submit" className="submit-btn" disabled={loading}>
-                    {loading ? "Envoi en cours..." : editingId ? "Modifier" : "Ajouter"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* Filtres et recherche */}
+        {/* FILTRES & RECHERCHE */}
         <div className="filters-container">
           <div className="search-box">
             <Search size={18} />
@@ -423,139 +318,297 @@ export default function GestionCoursAdmin() {
               }}
             />
           </div>
-          
-          <button 
-            className="filter-toggle"
-            onClick={() => setShowFilters(!showFilters)}
+
+          <select
+            className="role-filter"
+            value={selectedNiveau}
+            onChange={(e) => {
+              setSelectedNiveau(e.target.value);
+              setPage(1);
+            }}
           >
-            <Filter size={18} />
-            Filtres
-          </button>
+            <option value="">Tous les niveaux</option>
+            {niveaux.map((n) => (
+              <option key={n.id_niveau} value={n.id_niveau}>
+                {n.nom_niveau}
+              </option>
+            ))}
+          </select>
+
+          <select
+            className="role-filter"
+            value={selectedMatiere}
+            onChange={(e) => {
+              setSelectedMatiere(e.target.value);
+              setPage(1);
+            }}
+            disabled={!selectedNiveau}
+          >
+            <option value="">Toutes les matières</option>
+            {matieres.map((m) => (
+              <option key={m.id_matiere} value={m.id_matiere}>
+                {m.nom_matiere}
+              </option>
+            ))}
+          </select>
         </div>
 
-        {showFilters && (
-          <div className="advanced-filters">
-            <div className="filter-group">
-              <label>Niveau</label>
-              <select
-                value={selectedNiveau}
-                onChange={(e) => {
-                  setSelectedNiveau(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="">Tous les niveaux</option>
-                {niveaux.map((n) => (
-                  <option key={n.id_niveau} value={n.id_niveau}>
-                    {n.nom_niveau}
-                  </option>
-                ))}
-              </select>
-            </div>
+        {/* MODAL SOMBRE & EPURÉE */}
+        {showModal && (
+          <div className="modal-overlay">
+            <div className="modal-content">
+              <div className="modal-header">
+                <h1>{editingId ? "Modifier" : "Ajouter"} un cours</h1>
+                <button className="close-btn" onClick={resetForm}>
+                  <X size={20} />
+                </button>
+              </div>
 
-            <div className="filter-group">
-              <label>Matière</label>
-              <select
-                value={selectedMatiere}
-                onChange={(e) => {
-                  setSelectedMatiere(e.target.value);
-                  setPage(1);
-                }}
-                disabled={!selectedNiveau}
-              >
-                <option value="">Toutes les matières</option>
-                {matieres.map((m) => (
-                  <option key={m.id_matiere} value={m.id_matiere}>
-                    {m.nom_matiere}
-                  </option>
-                ))}
-              </select>
+              <form onSubmit={handleSubmit} className="inscription-form">
+                <input type="hidden" name="uploadeur" value={formData.uploadeur} readOnly />
+
+                <div className="form-group">
+                  <label>Titre du cours</label>
+                  <input
+                    type="text"
+                    name="titre"
+                    placeholder="Ex: Architecture des ordinateurs"
+                    value={formData.titre}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label>Matière</label>
+                    <select
+                      name="matiere_id"
+                      value={formData.matiere_id}
+                      onChange={handleChange}
+                      required
+                    >
+                      <option value="">-- Sélectionner --</option>
+                      {modalmatieres.map((m) => (
+                        <option key={m.id_matiere} value={m.id_matiere}>
+                          {m.nom_matiere} {m.nom_niveau && `(${m.nom_niveau})`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="form-group">
+                    <label>Année scolaire</label>
+                    <input
+                      type="text"
+                      name="annee"
+                      placeholder="Ex: 2025-2026"
+                      value={formData.annee}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
+                </div>
+
+                {niveauChoisi && (
+                  <div style={{ fontSize: "0.85rem", color: "#58a6ff" }}>
+                    Niveau assigné automatiquement : <strong>{niveauChoisi}</strong>
+                  </div>
+                )}
+
+                <div className="form-group">
+                  <label>Fichier du cours</label>
+                  <div
+                    style={{
+                      border: "1px dashed rgba(255, 255, 255, 0.15)",
+                      borderRadius: "8px",
+                      padding: "1.2rem",
+                      textAlign: "center",
+                      cursor: "pointer",
+                      backgroundColor: "#21262d",
+                    }}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload size={22} style={{ color: "#8b949e", marginBottom: "0.4rem" }} />
+                    <p style={{ margin: 0, fontSize: "0.85rem", color: "#f0f6fc" }}>
+                      {formData.fichier ? formData.fichier.name : "Cliquez pour sélectionner un fichier"}
+                    </p>
+                    <input
+                      type="file"
+                      name="fichier"
+                      ref={fileInputRef}
+                      onChange={handleChange}
+                      required={!editingId}
+                      style={{ display: "none" }}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-actions">
+                  <button type="button" className="back-btn" onClick={resetForm}>
+                    Annuler
+                  </button>
+                  <button type="submit" className="submit-btn" disabled={loading}>
+                    {loading ? "Envoi..." : editingId ? "Enregistrer" : "Créer le cours"}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}
 
-        {loading && <div className="loading">Chargement des cours...</div>}
-
-        {/* Liste des cours */}
-        <div className="cours-content">
-          {cours.length === 0 && !loading && (
-            <div className="empty-state">
-              <BookOpen size={48} />
-              <p>Aucun cours trouvé</p>
-              {!selectedNiveau && (
-                <p>Sélectionnez un niveau pour afficher les cours</p>
-              )}
-            </div>
-          )}
-
-          <div className="cours-grid">
-            {cours.map((c) => (
-              <div key={c.id_cours} className="cours-card">
-                <div className="card-header">
-                  <h4>{c.titre}</h4>
-                  <span className="niveau-badge">{c.nom_niveau}</span>
-                </div>
-                
-                <div className="card-details">
-                  <div className="detail-item">
-                    <span className="label">Matière:</span>
-                    <span>{c.matiere}</span>
-                  </div>
-                  <div className="detail-item">
-                    <span className="label">Envoyé par:</span>
-                    <span>{c.username}</span>
-                  </div>
-                  <div className="detail-item">
-                    <span className="label">Date:</span>
-                    <span>{new Date(c.date_upload).toLocaleString("fr-FR")}</span>
-                  </div>
-                  <div className="detail-item">
-                    <span className="label">Année:</span>
-                    <span>{c.annee_scolaire}</span>
-                  </div>
-                </div>
-                
-                <div className="card-actions">
-                  <a 
-                    href={`/uploads/${c.fichier}`} 
-                    download 
-                    className="action-btn download"
-                  >
-                    <Download size={16} />
-                    Télécharger
-                  </a>
-                  <button 
-                    onClick={() => handleEdit(c)}
-                    className="action-btn edit"
-                  >
-                    <Edit size={16} />
-                    Modifier
-                  </button>
-                    <button onClick={() => handleDelete(c.id_cours)} className="action-btn delete">
-                    <Trash2 size={16} />
-                    Supprimer
-                  </button>
-                </div>
-              </div>
-            ))}
+        {/* CONTENU : TABLEAU (PC) */}
+        {loading ? (
+          <div className="loading">Chargement des cours...</div>
+        ) : cours.length === 0 ? (
+          <div className="no-data">
+            <BookOpen size={40} style={{ opacity: 0.3, marginBottom: "0.5rem" }} />
+            <p>Aucun cours trouvé.</p>
+            {!selectedNiveau && <p style={{ fontSize: "0.8rem" }}>Veuillez sélectionner un niveau pour commencer.</p>}
           </div>
-        </div>
+        ) : (
+          <>
+            <div className="table-container">
+              <table>
+                <thead>
+                  <tr>
+                    <th onClick={() => toggleSort("titre")} style={{ cursor: "pointer" }}>
+                      <div className="th-content">
+                        Titre {sortIndicator("titre")}
+                      </div>
+                    </th>
+                    <th>Niveau</th>
+                    <th>Matière</th>
+                    <th>Auteur</th>
+                    <th onClick={() => toggleSort("annee_scolaire")} style={{ cursor: "pointer" }}>
+                      <div className="th-content">
+                        Année {sortIndicator("annee_scolaire")}
+                      </div>
+                    </th>
+                    <th onClick={() => toggleSort("date_upload")} style={{ cursor: "pointer" }}>
+                      <div className="th-content">
+                        Date d'ajout {sortIndicator("date_upload")}
+                      </div>
+                    </th>
+                    <th style={{ textAlign: "right" }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cours.map((c) => (
+                    <tr key={c.id_cours}>
+                      <td style={{ fontWeight: 600 }}>{c.titre}</td>
+                      <td>
+                        <span className="role-badge etudiant">{c.nom_niveau}</span>
+                      </td>
+                      <td>{c.matiere}</td>
+                      <td>{c.username}</td>
+                      <td>{c.annee_scolaire}</td>
+                      <td style={{ color: "#8b949e", fontSize: "0.82rem" }}>
+                        {new Date(c.date_upload).toLocaleDateString("fr-FR")}
+                      </td>
+                      <td>
+                        <div className="action-buttons" style={{ justifyContent: "flex-end" }}>
+                          <a
+                            href={`/uploads/${c.fichier}`}
+                            download
+                            className="action-btn edit"
+                            title="Télécharger"
+                          >
+                            <Download size={16} />
+                          </a>
+                          <button
+                            onClick={() => handleEdit(c)}
+                            className="action-btn edit"
+                            title="Modifier"
+                          >
+                            <Edit size={16} />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(c.id_cours)}
+                            className="action-btn delete"
+                            title="Supprimer"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-        {/* Pagination */}
+            {/* CONTENU : CARTES (MOBILE) */}
+            <div className="cards-container">
+              {cours.map((c) => (
+                <div key={c.id_cours} className="user-card">
+                  <div className="card-header">
+                    <h4 style={{ margin: 0, color: "#f0f6fc" }}>{c.titre}</h4>
+                    <span className="role-badge etudiant">{c.nom_niveau}</span>
+                  </div>
+
+                  <div className="card-details">
+                    <div className="detail-item">
+                      <span className="label">Matière:</span>
+                      <span>{c.matiere}</span>
+                    </div>
+                    <div className="detail-item">
+                      <span className="label">Envoyé par:</span>
+                      <span>{c.username}</span>
+                    </div>
+                    <div className="detail-item">
+                      <span className="label">Année:</span>
+                      <span>{c.annee_scolaire}</span>
+                    </div>
+                    <div className="detail-item">
+                      <span className="label">Date:</span>
+                      <span>{new Date(c.date_upload).toLocaleDateString("fr-FR")}</span>
+                    </div>
+                  </div>
+
+                  <div className="card-actions">
+                    <a
+                      href={`/uploads/${c.fichier}`}
+                      download
+                      className="action-btn edit"
+                      title="Télécharger"
+                    >
+                      <Download size={16} />
+                    </a>
+                    <button
+                      onClick={() => handleEdit(c)}
+                      className="action-btn edit"
+                      title="Modifier"
+                    >
+                      <Edit size={16} />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(c.id_cours)}
+                      className="action-btn delete"
+                      title="Supprimer"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* PAGINATION */}
         {cours.length > 0 && (
           <div className="pagination">
-            <button 
-              onClick={() => setPage(page - 1)} 
+            <button
+              onClick={() => setPage(page - 1)}
               disabled={page === 1}
               className="pagination-btn"
             >
               Précédent
             </button>
-            
-            <div className="page-info">
-              Page {page}
-            </div>
-            
+
+            <div className="page-info">Page {page}</div>
+
             <button
               onClick={() => setPage(page + 1)}
               disabled={cours.length < limit}

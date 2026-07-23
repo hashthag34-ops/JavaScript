@@ -1,4 +1,4 @@
-import { connectDB } from "@/lib/db";
+import pool from "@/lib/db";
 import { NextResponse } from "next/server";
 
 export async function GET(request) {
@@ -15,7 +15,7 @@ export async function GET(request) {
   const role = searchParams.get("b") || "";
 
   try {
-    const db = await connectDB();
+    
     
     let query = `SELECT a.*, n.nom_niveau FROM attentes a LEFT JOIN niveau n ON a.niveau_attente = n.id_niveau WHERE (a.nom_attente LIKE $1 OR a.prenom_attente LIKE $2 OR a.matricule_attente LIKE $3 OR a.username_attente LIKE $4)`;
     
@@ -41,7 +41,7 @@ export async function GET(request) {
     
     query += ` ORDER BY a."${sortField}" ${sortOrder} LIMIT $${limitIndex} OFFSET $${offsetIndex}`;
     
-    const result = await db.query(query, params);
+    const result = await pool.query(query, params);
 
     return NextResponse.json(result.rows);
   } catch (err) {
@@ -56,7 +56,7 @@ export async function GET(request) {
 // POST : enregistrement d’un nouveau utilisateur
 export async function POST(request) {
   try {
-    const db = await connectDB();
+    
     const body = await request.json();
     console.log(body);
 
@@ -66,7 +66,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Champs manquants" }, { status: 400 });
     }
 
-    const result = await db.query(
+    const result = await pool.query(
       "INSERT INTO attentes (matricule_attente, nom_attente, prenom_attente, username_attente, role_attente, mdp_attente, email_attente, telephone_attente, sexe_attente, status_attente, niveau_attente) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, '', $10)",
       [matricule, nom, prenom, username, role, mdp, email, tel, sexe, niveau]
     );
@@ -91,8 +91,8 @@ export async function DELETE(request) {
   const id = searchParams.get("id");
 
   try {
-    const db = await connectDB();
-    await db.query("DELETE FROM attentes WHERE id_attente = $1", [id]);
+    
+    await pool.query("DELETE FROM attentes WHERE id_attente = $1", [id]);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error(error);

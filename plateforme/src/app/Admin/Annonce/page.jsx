@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from 'react';
 import { Image as ImageIcon, XCircle, Send, Bell } from "lucide-react";
-import "@/css/annonce.css";
+import "@/css/discu.css";
 import Layout from "@/component/admin/Layout";
 import { io } from "socket.io-client";
 
@@ -24,7 +24,7 @@ export default function AnnoncePage() {
 
   const fetchAnnonce = async (DestParam) => {
     try {
-      const params = new URLSearchParams({ destinataire: DestParam});
+      const params = new URLSearchParams({ destinataire: DestParam });
       const res = await fetch(`/api/annonce/annonce?${params.toString()}`);
       if (!res.ok) throw new Error("Erreur réseau");
       const data = await res.json();
@@ -50,7 +50,6 @@ export default function AnnoncePage() {
       // Écoute des messages en temps réel
       socket.on("receive-message", (newMessage) => {
         setAnnonces((prev) => {
-          // Évite le doublon si l'annonceur reçoit son propre message via le socket
           const alreadyExists = prev.some((ann) => ann.id_annonce === newMessage.id_annonce);
           if (alreadyExists) return prev;
           return [...prev, newMessage];
@@ -58,7 +57,7 @@ export default function AnnoncePage() {
         setTimeout(scrollToBottom, 100);
       });
 
-      // Écoute des modifications (Correction de la clé : id_annonce)
+      // Écoute des modifications
       socket.on("message-edited", (data) => {
         setAnnonces((prev) =>
           prev.map((annonce) =>
@@ -69,7 +68,7 @@ export default function AnnoncePage() {
         );
       });
 
-      // Écoute des suppressions (Correction de la clé : id_annonce)
+      // Écoute des suppressions
       socket.on("message-deleted", (data) => {
         setAnnonces((prev) => prev.filter((annonce) => annonce.id_annonce !== data.id_annonce));
       });
@@ -89,7 +88,7 @@ export default function AnnoncePage() {
     const storedChoise = localStorage.getItem('choixannonce');
     
     if (storedUsername || storedMatricule) {
-      setMatricule(storedMatricule); // Correction ici: storedMatricule au lieu de matricule
+      setMatricule(storedMatricule);
       setUsername(storedUsername);
       setRole(storedRole);
       setFormData((prev) => ({ ...prev, envoyeur: storedMatricule }));
@@ -150,7 +149,6 @@ export default function AnnoncePage() {
       
       const saved = await res.json();
       
-      // On l'ajoute localement immédiatement
       setAnnonces((prev) => {
         const alreadyExists = prev.some((ann) => ann.id_annonce === saved.id_annonce);
         if (alreadyExists) return prev;
@@ -177,55 +175,68 @@ export default function AnnoncePage() {
 
   return (
     <Layout>
-      <div className="annonce-container">
-        <div className="annonce-header">
+      <div className="discussion-container">
+        {/* Header Style Dark Messenger */}
+        <div className="discussion-header">
           <div className="user-info">
             <div className="user-avatar">
               {username ? username.charAt(0).toUpperCase() : "?"}
             </div>
             <div className="user-details">
-              <span className="username">{username}</span>
-              <span className="user-role">{role}</span>
+              <span className="username">{username || 'Utilisateur'}</span>
+              <span className="user-role">{role || 'Membre'}</span>
             </div>
           </div>
-          <div className="annonce-title">
-            <Bell size={24} />
-            Annonces {section}
+          <div className="discussion-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Bell size={16} />
+            <span>Annonces {section}</span>
           </div>
         </div>
 
-        <div className="annonces-container">
-          {annonces.map((annonce) => (
-            <div
-              key={annonce.id_annonce} // Utilise l'id_annonce unique de ta base
-              className={`annonce-wrapper ${annonce.username === username ? 'own-annonce' : 'other-annonce'}`}
-            >
-              <div className="annonce-content">
-                <div className="annonce-header-info">
-                  <span className="annonce-sender">{annonce.username}</span>
-                  <span className="annonce-time">{new Date(annonce.date_envoye).toLocaleString("fr-FR")}</span>
-                </div>
-                
-                {annonce.contenu_annonce && <div className="annonce-text">{annonce.contenu_annonce}</div>}
-                
-                {annonce.file && (
-                  <div className="annonce-image">
-                    <a href={`/uploads/${annonce.file}`} download target="_blank" rel="noopener noreferrer">
-                      <img
-                        src={`/uploads/${annonce.file}`}
-                        alt="Pièce jointe"
-                        className="image-preview"
-                      />
-                    </a>
+        {/* Zone des Messages/Annonces */}
+        <div className="messages-container">
+          {annonces.map((annonce) => {
+            const isOwn = annonce.username === username;
+            return (
+              <div
+                key={annonce.id_annonce}
+                className={`message-wrapper ${isOwn ? 'own-message' : 'other-message'}`}
+              >
+                <div className="message-content">
+                  <div className="message-header">
+                    <span className="message-sender">{annonce.username}</span>
+                    <span className="message-time">
+                      {new Date(annonce.date_envoye).toLocaleTimeString("fr-FR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
                   </div>
-                )}
+
+                  {annonce.contenu_annonce && (
+                    <div className="message-text">{annonce.contenu_annonce}</div>
+                  )}
+
+                  {annonce.file && (
+                    <div className="message-image">
+                      <a href={`/uploads/${annonce.file}`} download target="_blank" rel="noopener noreferrer">
+                        <img
+                          src={`/uploads/${annonce.file}`}
+                          alt="Pièce jointe"
+                          className="image-preview"
+                        />
+                      </a>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
           <div ref={annoncesEndRef} />
         </div>
 
-        <div className="annonce-form-container">
+        {/* Zone de Saisie du Formulaire en Bas */}
+        <div className="message-form-container">
           {preview && (
             <div className="image-preview-container">
               <img
@@ -238,14 +249,14 @@ export default function AnnoncePage() {
                 onClick={cancelImage}
                 className="cancel-preview-btn"
               >
-                <XCircle size={20} />
+                <XCircle size={18} />
               </button>
             </div>
           )}
-          
-          <form onSubmit={handleSubmit} className="annonce-form">
+
+          <form onSubmit={handleSubmit} className="message-form">
             <input type="hidden" name="envoyeur" value={formData.envoyeur} />
-            
+
             <label htmlFor="fileInput" className="file-input-label">
               <ImageIcon size={20} />
             </label>
@@ -256,17 +267,17 @@ export default function AnnoncePage() {
               accept="image/*"
               className="hidden"
             />
-            
+
             <input
               type="text"
               name="annonce"
               placeholder="Écrivez votre annonce..."
               value={formData.annonce}
               onChange={handleChange}
-              className="annonce-input"
-              required={!file} // Obligatoire seulement s'il n'y a pas d'image
+              className="message-input"
+              required={!file}
             />
-            
+
             <button type="submit" className="send-button">
               <Send size={20} />
             </button>

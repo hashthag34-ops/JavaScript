@@ -1,8 +1,8 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Search, Download, BookOpen, Filter, ChevronUp, ChevronDown } from "lucide-react";
 import Layout from "@/component/etudiants/Layout";
-import "@/css/CoursEtudiants.css";
+import "@/css/Gestion.css";
 
 export default function PageCoursEtudiants() {
   const [cours, setCours] = useState([]);
@@ -18,6 +18,7 @@ export default function PageCoursEtudiants() {
   const [showFilters, setShowFilters] = useState(false);
   const [niveau, setNiveau] = useState("");
   const [idNiveau, setIdNiveau] = useState("");
+  const containerRef = useRef(null);
 
   // Charger les matières pour le niveau de l'étudiant
   const fetchMatieres = async (niveauId) => {
@@ -109,21 +110,19 @@ export default function PageCoursEtudiants() {
 
   return (
     <Layout>
-      <div className="cours-etudiant-container">
-        <div className="cours-header">
-          <div className="header-content">
-            <div className="header-title">
-              <BookOpen size={28} />
-              <h1>Cours disponibles</h1>
-            </div>
-            <div className="niveau-badge">
-              Niveau : {niveau}
-            </div>
+      <div className="gestion-container" ref={containerRef}>
+        {/* HEADER */}
+        <div className="gestion-header">
+          <h2>
+            <BookOpen size={22} style={{ marginRight: "8px", verticalAlign: "middle" }} />
+            Gestion des Cours
+          </h2>
+          <div className="header-stats" style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
+            <span className="stat-badge">{cours.length} Cours affichés</span>
           </div>
-          <p className="header-subtitle">Consultez et téléchargez les ressources de votre niveau</p>
         </div>
 
-        {/* Filtres et recherche */}
+        {/* FILTRES & RECHERCHE */}
         <div className="filters-container">
           <div className="search-box">
             <Search size={18} />
@@ -137,56 +136,22 @@ export default function PageCoursEtudiants() {
               }}
             />
           </div>
-          
-          <button 
-            className="filter-toggle"
-            onClick={() => setShowFilters(!showFilters)}
+          <select
+            className="role-filter"
+            value={selectedMatiere}
+            onChange={(e) => {
+              setSelectedMatiere(e.target.value);
+              setPage(1);
+            }}
           >
-            <Filter size={18} />
-            Filtres
-          </button>
+            <option value="">Toutes les matières</option>
+            {matieres.map((m) => (
+              <option key={m.id_matiere} value={m.id_matiere}>
+                {m.nom_matiere}
+              </option>
+            ))}
+          </select>
         </div>
-
-        {showFilters && (
-          <div className="advanced-filters">
-            <div className="filter-group">
-              <label>Matière</label>
-              <select
-                value={selectedMatiere}
-                onChange={(e) => {
-                  setSelectedMatiere(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="">Toutes les matières</option>
-                {matieres.map((m) => (
-                  <option key={m.id_matiere} value={m.id_matiere}>
-                    {m.nom_matiere}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="filter-group">
-              <label>Trier par</label>
-              <div className="sort-buttons">
-                <button 
-                  onClick={() => toggleSort("date_upload")}
-                  className={`sort-btn ${sortField === "date_upload" ? "active" : ""}`}
-                >
-                  Date {sortIndicator("date_upload")}
-                </button>
-                <button 
-                  onClick={() => toggleSort("titre")}
-                  className={`sort-btn ${sortField === "titre" ? "active" : ""}`}
-                >
-                  Titre {sortIndicator("titre")}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
         {error && (
           <div className="error-message">
             <p>{error}</p>
@@ -201,60 +166,115 @@ export default function PageCoursEtudiants() {
           </div>
         )}
 
-        {/* Liste des cours */}
-        <div className="cours-content">
-          {cours.length === 0 && !loading && (
-            <div className="empty-state">
-              <BookOpen size={48} />
-              <h3>Aucun cours disponible</h3>
-              <p>Aucun cours n'a été partagé pour votre niveau pour le moment.</p>
+        {/* CONTENU : TABLEAU (PC) */}
+        {loading ? (
+          <div className="loading">Chargement des cours...</div>
+        ) : cours.length === 0 ? (
+          <div className="no-data">
+            <BookOpen size={40} style={{ opacity: 0.3, marginBottom: "0.5rem" }} />
+            <p>Aucun cours trouvé.</p>
+          </div>
+        ) : (
+          <>
+            <div className="table-container">
+              <table>
+                <thead>
+                  <tr>
+                    <th onClick={() => toggleSort("titre")} style={{ cursor: "pointer" }}>
+                      <div className="th-content">
+                        Titre {sortIndicator("titre")}
+                      </div>
+                    </th>
+                    <th>Niveau</th>
+                    <th>Matière</th>
+                    <th>Auteur</th>
+                    <th onClick={() => toggleSort("annee_scolaire")} style={{ cursor: "pointer" }}>
+                      <div className="th-content">
+                        Année {sortIndicator("annee_scolaire")}
+                      </div>
+                    </th>
+                    <th onClick={() => toggleSort("date_upload")} style={{ cursor: "pointer" }}>
+                      <div className="th-content">
+                        Date d'ajout {sortIndicator("date_upload")}
+                      </div>
+                    </th>
+                    <th style={{ textAlign: "right" }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cours.map((c) => (
+                    <tr key={c.id_cours}>
+                      <td style={{ fontWeight: 600 }}>{c.titre}</td>
+                      <td>
+                        <span className="role-badge etudiant">{c.nom_niveau}</span>
+                      </td>
+                      <td>{c.matiere}</td>
+                      <td>{c.username}</td>
+                      <td>{c.annee_scolaire}</td>
+                      <td style={{ color: "#8b949e", fontSize: "0.82rem" }}>
+                        {new Date(c.date_upload).toLocaleDateString("fr-FR")}
+                      </td>
+                      <td>
+                        <div className="action-buttons" style={{ justifyContent: "flex-end" }}>
+                          <a
+                            href={`/uploads/${c.fichier}`}
+                            download
+                            className="action-btn edit"
+                            title="Télécharger"
+                          >
+                            <Download size={16} />
+                          </a>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
 
-          <div className="cours-grid">
-            {cours.map((c) => (
-              <div key={c.id_cours} className="cours-card">
-                <div className="card-header">
-                  <h3 className="cours-title">{c.titre}</h3>
-                  <span className="matiere-badge">{c.matiere}</span>
-                </div>
-                
-                <div className="card-content">
-                  <div className="cours-details">
+            {/* CONTENU : CARTES (MOBILE) */}
+            <div className="cards-container">
+              {cours.map((c) => (
+                <div key={c.id_cours} className="user-card">
+                  <div className="card-header">
+                    <h4 style={{ margin: 0, color: "#f0f6fc" }}>{c.titre}</h4>
+                    <span className="role-badge etudiant">{c.nom_niveau}</span>
+                  </div>
+
+                  <div className="card-details">
                     <div className="detail-item">
-                      <span className="label">Par:</span>
-                      <span className="value">{c.username}</span>
+                      <span className="label">Matière:</span>
+                      <span>{c.matiere}</span>
                     </div>
                     <div className="detail-item">
-                      <span className="label">Date:</span>
-                      <span className="value">{formatDate(c.date_upload)}</span>
+                      <span className="label">Envoyé par:</span>
+                      <span>{c.username}</span>
                     </div>
                     <div className="detail-item">
                       <span className="label">Année:</span>
-                      <span className="value">{c.annee_scolaire}</span>
+                      <span>{c.annee_scolaire}</span>
+                    </div>
+                    <div className="detail-item">
+                      <span className="label">Date:</span>
+                      <span>{new Date(c.date_upload).toLocaleDateString("fr-FR")}</span>
                     </div>
                   </div>
 
-                  <div className="file-info">
-                    <div className="file-type">PDF</div>
-                    <span className="file-size">Document</span>
+                  <div className="card-actions">
+                    <a
+                      href={`/uploads/${c.fichier}`}
+                      download
+                      className="action-btn edit"
+                      title="Télécharger"
+                    >
+                      <Download size={16} />
+                    </a>
                   </div>
                 </div>
-
-                <div className="card-actions">
-                  <a 
-                    href={`/uploads/${c.fichier}`} 
-                    download 
-                    className="download-btn"
-                  >
-                    <Download size={18} />
-                    Télécharger
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+              ))}
+            </div>
+          </>
+        )}
 
         {/* Pagination */}
         {cours.length > 0 && (

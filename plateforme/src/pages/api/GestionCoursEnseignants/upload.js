@@ -1,7 +1,7 @@
 import formidable from "formidable";
 import fs from "fs";
 import path from "path";
-import { connectDB } from "@/lib/db";
+import pool from "@/lib/db";
 
 export const config = {
   api: {
@@ -54,9 +54,7 @@ async function handleDeleteRequest(req, res, courseId) {
   }
 
   try {
-    const db = await connectDB();
-
-    const result = await db.query(
+    const result = await pool.query(
       "SELECT * FROM cours WHERE id_cours = $1",
       [courseId]
     );
@@ -80,7 +78,7 @@ async function handleDeleteRequest(req, res, courseId) {
       }
     }
 
-    await db.query("DELETE FROM cours WHERE id_cours = $1", [courseId]);
+    await pool.query("DELETE FROM cours WHERE id_cours = $1", [courseId]);
 
     // 🟢 Diffusion de la mise à jour en temps réel
     emitCoursUpdate(res);
@@ -89,8 +87,8 @@ async function handleDeleteRequest(req, res, courseId) {
       success: true,
       message: "Cours supprimé avec succès",
     });
-  } catch (dbErr) {
-    console.error("Erreur BDD lors de la suppression :", dbErr);
+  } catch (poolErr) {
+    console.error("Erreur BDD lors de la suppression :", poolErr);
     return res.status(500).json({
       success: false,
       message: "Erreur lors de la suppression du cours",
@@ -122,9 +120,7 @@ async function handlePutRequest(req, res, courseId) {
     }
 
     try {
-      const db = await connectDB();
-
-      const result = await db.query(
+      const result = await pool.query(
         "SELECT * FROM cours WHERE id_cours = $1",
         [courseId]
       );
@@ -176,7 +172,7 @@ async function handlePutRequest(req, res, courseId) {
         fileChanged = true;
       }
 
-      await db.query(
+      await pool.query(
         `UPDATE cours 
          SET titre = $1, fichier = $2, id_matiere = $3, annee_scolaire = $4, matricule = $5, date_upload = NOW()
          WHERE id_cours = $6`,
@@ -192,8 +188,8 @@ async function handlePutRequest(req, res, courseId) {
         filename: nomFichier,
         fileChanged: fileChanged,
       });
-    } catch (dbErr) {
-      console.error("Erreur BDD lors de la modification :", dbErr);
+    } catch (poolErr) {
+      console.error("Erreur BDD lors de la modification :", poolErr);
       return res
         .status(500)
         .json({
@@ -245,8 +241,7 @@ async function handlePostRequest(req, res) {
     try {
       fs.renameSync(file.filepath, newFilePath);
 
-      const db = await connectDB();
-      await db.query(
+      await pool.query(
         "INSERT INTO cours (titre, fichier, id_matiere, annee_scolaire, matricule) VALUES ($1, $2, $3, $4, $5)",
         [titre, nomFichier, matiere_id, annee, uploadeur]
       );
@@ -255,8 +250,8 @@ async function handlePostRequest(req, res) {
       emitCoursUpdate(res);
 
       return res.status(200).json({ success: true, filename: nomFichier });
-    } catch (dbErr) {
-      console.error("Erreur BDD :", dbErr);
+    } catch (poolErr) {
+      console.error("Erreur BDD :", poolErr);
       return res.status(500).json({ success: false, message: "Erreur BDD" });
     }
   });

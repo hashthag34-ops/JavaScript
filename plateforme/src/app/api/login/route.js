@@ -1,4 +1,4 @@
-import { connectDB } from "@/lib/db";
+import pool from "@/lib/db";
 
 export async function POST(req) {
   try {
@@ -12,8 +12,7 @@ export async function POST(req) {
       });
     }
 
-    const db = await connectDB();
-    const result = await db.query(
+    const result = await pool.query(
         `SELECT u.matricule, u.username, u.mdp, u.id_niveau, u.role, u.status, n.nom_niveau 
          FROM utilisateur u 
          LEFT JOIN niveau n ON u.id_niveau = n.id_niveau

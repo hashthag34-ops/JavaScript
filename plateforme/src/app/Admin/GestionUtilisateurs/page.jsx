@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { Plus, Search, Edit, BookOpen, Mail, X, Phone, GraduationCap, Trash2, User, UserPlus, Power, ChevronUp, ChevronDown, Lock, Book } from "lucide-react";
-import "@/css/GestionUtilisateur.css";
+import "@/css/Gestion.css";
 import Layout from "@/component/admin/Layout";
 
 const initialFormState = {
@@ -78,7 +78,7 @@ export default function GestionUtilisateurs() {
         if (!formData.prenom.trim()) errs.prenom = "Prénom requis";
         if (!formData.username.trim()) errs.username = "Username requis";
         if (!formData.matricule.trim()) errs.matricule = "Matricule requis";
-        if (!editingId && (!formData.mdp || formData.mdp.length < 6)) errs.mdp = "Mot de passe trop court (min 6)";
+        if (!editingId && (!formData.mdp || formData.mdp.length < 6)) errs.mdp = "Min. 6 caractères";
         if (!formData.email || !/\S+@\S+\.\S+/.test(formData.email)) errs.email = "Email invalide";
         if (!formData.tel) errs.tel = "Téléphone requis";
         if (!formData.role) errs.role = "Rôle requis";
@@ -134,7 +134,7 @@ export default function GestionUtilisateurs() {
     const handleDelete = async (id) => {
         if (!confirm("Supprimer cet utilisateur ?")) return;
         try {
-            const res = await fetch(`/api/Gestion?id=${id}`, { method: "DELETE" }); // Correction de l'URL
+            const res = await fetch(`/api/Gestion?id=${id}`, { method: "DELETE" });
             if (res.ok) fetchUtilisateurs();
         } catch (err) {
             console.error(err);
@@ -175,109 +175,9 @@ export default function GestionUtilisateurs() {
                 <div className="gestion-header">
                     <h2>Gestion des Utilisateurs</h2>
                     <button className="add-user-btn" onClick={() => setShowModal(true)}>
-                        <Plus size={18} /> Ajouter un utilisateur
+                        <Plus size={18} /> Ajouter
                     </button>
                 </div>
-
-                {showModal && (
-                    <div className="modal-overlay">
-                        <div className="modal-content">
-                            <div className="modal-header">
-                                <div className="header-icon"><UserPlus size={32} /></div>
-                                <h1>{editingId ? "Modifier" : "Ajouter"} un utilisateur</h1>
-                                <button className="close-btn" onClick={closeModal}><X size={20} /></button>
-                            </div>
-
-                            <form onSubmit={handleSubmit} className="inscription-form">
-                                <div className="form-grid">
-                                    <div className="form-group">
-                                        <label><User size={16} /> Nom</label>
-                                        <input type="text" name="nom" value={formData.nom} onChange={handleChange} className={errors.nom ? "error" : ""} />
-                                        {errors.nom && <span className="error-text">{errors.nom}</span>}
-                                    </div>
-                                    <div className="form-group">
-                                        <label><User size={16} /> Prénom</label>
-                                        <input type="text" name="prenom" value={formData.prenom} onChange={handleChange} className={errors.prenom ? "error" : ""} />
-                                        {errors.prenom && <span className="error-text">{errors.prenom}</span>}
-                                    </div>
-                                </div>
-
-                                <div className="form-grid">
-                                    <div className="form-group">
-                                        <label><User size={16} /> Username</label>
-                                        <input type="text" name="username" value={formData.username} onChange={handleChange} className={errors.username ? "error" : ""} />
-                                        {errors.username && <span className="error-text">{errors.username}</span>}
-                                    </div>
-                                    <div className="form-group">
-                                        <label><BookOpen size={16} /> Matricule</label>
-                                        <input type="text" name="matricule" value={formData.matricule} onChange={handleChange} disabled={!!editingId} className={errors.matricule ? "error" : ""} />
-                                        {errors.matricule && <span className="error-text">{errors.matricule}</span>}
-                                    </div>
-                                </div>
-
-                                <div className="form-group">
-                                    <label><Mail size={16} /> Email</label>
-                                    <input type="email" name="email" value={formData.email} onChange={handleChange} className={errors.email ? "error" : ""} />
-                                    {errors.email && <span className="error-text">{errors.email}</span>}
-                                </div>
-
-                                <div className="form-grid">
-                                    <div className="form-group">
-                                        <label><Phone size={16} /> Téléphone</label>
-                                        <input type="tel" name="tel" value={formData.tel} onChange={handleChange} className={errors.tel ? "error" : ""} />
-                                        {errors.tel && <span className="error-text">{errors.tel}</span>}
-                                    </div>
-                                    <div className="form-group">
-                                        <label><User size={16} /> Genre</label>
-                                        <select name="sexe" value={formData.sexe} onChange={handleChange}>
-                                            <option value="M">Masculin</option>
-                                            <option value="F">Féminin</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                <div className="form-group">
-                                    <label><Lock size={16} /> Mot de passe {editingId && "(Optionnel)"}</label>
-                                    <input type="password" name="mdp" placeholder="Minimun 6 caractères" value={formData.mdp} onChange={handleChange} className={errors.mdp ? "error" : ""} />
-                                    {errors.mdp && <span className="error-text">{errors.mdp}</span>}
-                                </div>
-
-                                <div className="form-grid">
-                                    <div className="form-group">
-                                        <label><GraduationCap size={16} /> Rôle</label>
-                                        <select name="role" value={formData.role} onChange={handleChange} className={errors.role ? "error" : ""}>
-                                            <option value="">-- Rôle --</option>
-                                            <option value="Etudiant">Étudiant</option>
-                                            <option value="Prof">Enseignant</option>
-                                            <option value="Admin">Administrateur</option>
-                                        </select>
-                                        {errors.role && <span className="error-text">{errors.role}</span>}
-                                    </div>
-
-                                    {formData.role === "Etudiant" && (
-                                        <div className="form-group">
-                                            <label><Book size={16} /> Niveau</label>
-                                            <select name="niveau" value={formData.niveau || ""} onChange={handleChange} className={errors.niveau ? "error" : ""}>
-                                                <option value="">-- Niveau --</option>
-                                                {niveaux.map((niv) => (
-                                                    <option key={niv.id_niveau} value={niv.id_niveau}>{niv.nom_niveau}</option>
-                                                ))}
-                                            </select>
-                                            {errors.niveau && <span className="error-text">{errors.niveau}</span>}
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div className="form-actions">
-                                    <button type="button" className="back-btn" onClick={closeModal}>Retour</button>
-                                    <button type="submit" className="submit-btn" disabled={loading}>
-                                        {loading ? "Chargement..." : editingId ? "Modifier" : "Inscrire"}
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                )}
 
                 <div className="filters-container">
                     <div className="search-box">
@@ -360,7 +260,7 @@ export default function GestionUtilisateurs() {
                             ))}
                         </tbody>
                     </table>
-                    {utilisateurs.length === 0 && !loading && <div className="no-data">Aucun utilisateur trouvé</div>}
+                    {!loading && utilisateurs.length === 0 && <div className="no-data">Aucun utilisateur trouvé</div>}
                 </div>
 
                 {/* MOBILE CARDS */}
@@ -368,8 +268,10 @@ export default function GestionUtilisateurs() {
                     {utilisateurs.map((u) => (
                         <div key={u.matricule} className={`user-card ${u.status === "Desactive" ? "inactive" : ""}`}>
                             <div className="card-header">
-                                <div className="user-avatar">{u.username.charAt(0).toUpperCase()}</div>
-                                <div className="user-info"><p className="username">@{u.username}</p></div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                                    <div className="user-avatar">{u.username ? u.username.charAt(0).toUpperCase() : "?"}</div>
+                                    <p style={{ margin: 0, fontWeight: 600 }}>@{u.username}</p>
+                                </div>
                                 <span className={`status-badge ${u.status === "Active" ? "active" : "inactive"}`}>{u.status === "Active" ? "Actif" : "Inactif"}</span>
                             </div>
                             <div className="card-details">
@@ -393,6 +295,109 @@ export default function GestionUtilisateurs() {
                         <button onClick={() => setPage(p => Math.max(p - 1, 1))} disabled={page === 1} className="pagination-btn">Précédent</button>
                         <div className="page-info">Page {page} sur {totalPages}</div>
                         <button onClick={() => setPage(p => Math.min(p + 1, totalPages))} disabled={page >= totalPages} className="pagination-btn">Suivant</button>
+                    </div>
+                )}
+
+                {/* MODAL SOMBRE */}
+                {showModal && (
+                    <div className="modal-overlay">
+                        <div className="modal-content">
+                            <div className="modal-header">
+                                <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+                                    <UserPlus size={20} color="#0084ff" />
+                                    <h1>{editingId ? "Modifier" : "Ajouter"} un utilisateur</h1>
+                                </div>
+                                <button className="close-btn" onClick={closeModal}><X size={20} /></button>
+                            </div>
+
+                            <form onSubmit={handleSubmit} className="inscription-form">
+                                <div className="form-grid">
+                                    <div className="form-group">
+                                        <label><User size={14} /> Nom</label>
+                                        <input type="text" name="nom" value={formData.nom} onChange={handleChange} className={errors.nom ? "error" : ""} />
+                                        {errors.nom && <span className="error-text">{errors.nom}</span>}
+                                    </div>
+                                    <div className="form-group">
+                                        <label><User size={14} /> Prénom</label>
+                                        <input type="text" name="prenom" value={formData.prenom} onChange={handleChange} className={errors.prenom ? "error" : ""} />
+                                        {errors.prenom && <span className="error-text">{errors.prenom}</span>}
+                                    </div>
+                                </div>
+
+                                <div className="form-grid">
+                                    <div className="form-group">
+                                        <label><User size={14} /> Username</label>
+                                        <input type="text" name="username" value={formData.username} onChange={handleChange} className={errors.username ? "error" : ""} />
+                                        {errors.username && <span className="error-text">{errors.username}</span>}
+                                    </div>
+                                    <div className="form-group">
+                                        <label><BookOpen size={14} /> Matricule</label>
+                                        <input type="text" name="matricule" value={formData.matricule} onChange={handleChange} disabled={!!editingId} className={errors.matricule ? "error" : ""} />
+                                        {errors.matricule && <span className="error-text">{errors.matricule}</span>}
+                                    </div>
+                                </div>
+
+                                <div className="form-group">
+                                    <label><Mail size={14} /> Email</label>
+                                    <input type="email" name="email" value={formData.email} onChange={handleChange} className={errors.email ? "error" : ""} />
+                                    {errors.email && <span className="error-text">{errors.email}</span>}
+                                </div>
+
+                                <div className="form-grid">
+                                    <div className="form-group">
+                                        <label><Phone size={14} /> Téléphone</label>
+                                        <input type="tel" name="tel" value={formData.tel} onChange={handleChange} className={errors.tel ? "error" : ""} />
+                                        {errors.tel && <span className="error-text">{errors.tel}</span>}
+                                    </div>
+                                    <div className="form-group">
+                                        <label><User size={14} /> Genre</label>
+                                        <select name="sexe" value={formData.sexe} onChange={handleChange}>
+                                            <option value="M">Masculin</option>
+                                            <option value="F">Féminin</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="form-group">
+                                    <label><Lock size={14} /> Mot de passe {editingId && "(Optionnel)"}</label>
+                                    <input type="password" name="mdp" placeholder="Minimum 6 caractères" value={formData.mdp} onChange={handleChange} className={errors.mdp ? "error" : ""} />
+                                    {errors.mdp && <span className="error-text">{errors.mdp}</span>}
+                                </div>
+
+                                <div className="form-grid">
+                                    <div className="form-group">
+                                        <label><GraduationCap size={14} /> Rôle</label>
+                                        <select name="role" value={formData.role} onChange={handleChange} className={errors.role ? "error" : ""}>
+                                            <option value="">-- Rôle --</option>
+                                            <option value="Etudiant">Étudiant</option>
+                                            <option value="Prof">Enseignant</option>
+                                            <option value="Admin">Administrateur</option>
+                                        </select>
+                                        {errors.role && <span className="error-text">{errors.role}</span>}
+                                    </div>
+
+                                    {formData.role === "Etudiant" && (
+                                        <div className="form-group">
+                                            <label><Book size={14} /> Niveau</label>
+                                            <select name="niveau" value={formData.niveau || ""} onChange={handleChange} className={errors.niveau ? "error" : ""}>
+                                                <option value="">-- Niveau --</option>
+                                                {niveaux.map((niv) => (
+                                                    <option key={niv.id_niveau} value={niv.id_niveau}>{niv.nom_niveau}</option>
+                                                ))}
+                                            </select>
+                                            {errors.niveau && <span className="error-text">{errors.niveau}</span>}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="form-actions">
+                                    <button type="button" className="back-btn" onClick={closeModal}>Annuler</button>
+                                    <button type="submit" className="submit-btn" disabled={loading}>
+                                        {loading ? "Enregistrement..." : editingId ? "Enregistrer" : "Inscrire"}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
                     </div>
                 )}
             </div>

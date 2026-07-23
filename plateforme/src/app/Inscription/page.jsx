@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UserPlus, ArrowLeft, BookOpen, User, Mail, Phone, Lock, Book, GraduationCap } from "lucide-react";
-import "@/css/inscription.css";
+import "@/css/darkgithub.css";
 
 export default function SignUpPage() {
   const router = useRouter();
