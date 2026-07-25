@@ -3,13 +3,65 @@ import { useEffect, useState, useRef } from 'react';
 import { Bell, Download, Eye } from "lucide-react";
 import "@/css/discu.css";
 import Layout from "@/component/etudiants/Layout";
+import { getRole, getUsername } from '@/lib/controle';
+import { io } from "socket.io-client";
 
 export default function AnnonceEnseignants() {
-  const [role, setRole] = useState('');
+  const [role, setRole] = useState(getRole() || '');
   const [annonces, setAnnonces] = useState([]);
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(getUsername() || '');
   const [loading, setLoading] = useState(true);
   const annoncesEndRef = useRef(null);
+  const socketRef = useRef(null);
+  
+  // Initialisation unique du Socket
+  useEffect(() => {
+    const initSocket = async () => {
+      await fetch("/api/socket");
+
+      if (!socketRef.current) {
+        const socket = io({
+          path: "/api/socket",
+          transports: ["polling", "websocket"],
+        });
+
+        socket.on("connect", () => {
+          console.log("Connecté au WebSockets avec ID :", socket.id);
+            socket.emit("join-room", role);
+            console.log("ROOM =", role);
+        });
+
+        socket.on("receive-message", (newMessage) => {
+          console.log("Nouveau message reçu en temps réel :", newMessage);
+          setAnnonces((prev) => [...prev, newMessage]);
+          setTimeout(scrollToBottom, 100);
+        });
+
+        socket.on("message-edited", (data) => {
+          setAnnonces((prev) =>
+            prev.map((msg) =>
+              msg.id_annonce === data.id_annonce ? { ...msg, contenu_annonce: data.contenu_annonce } : msg
+            )
+          );
+        });
+
+        socket.on("message-deleted", (data) => {
+          setAnnonces((prev) => prev.filter((msg) => msg.id_annonce !== data.id_annonce));
+        });
+
+        socketRef.current = socket;
+      }
+    };
+
+    initSocket();
+
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+    };
+  }, []);
 
   const fetchAnnonce = async () => {
     try {
@@ -28,15 +80,11 @@ export default function AnnonceEnseignants() {
 
   // Charger les annonces au démarrage
   useEffect(() => {
-    const storedUsername = localStorage.getItem('username');
-    const storedRole = localStorage.getItem('role');
-    
-    if (storedUsername) {
-      setUsername(storedUsername);
-      setRole(storedRole);
-    }
     
     fetchAnnonce();
+    if (socketRef.current && socketRef.current.connected) {
+      socketRef.current.emit("join-room", section);
+    }
   }, []);
 
   // Actualiser les annonces périodiquement

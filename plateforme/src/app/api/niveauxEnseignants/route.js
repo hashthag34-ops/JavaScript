@@ -1,12 +1,16 @@
 import pool from "@/lib/db";
-// GET — Récupérer tous les niveaux
+// GET — Récupérer les niveaux enseignés par un enseignant donné
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const matricule = searchParams.get("matricule") || "";
   try {
-    
+
     const result = await pool.query(
-      "SELECT p.matricule, p.username, p.mdp, n.* FROM utilisateur p JOIN matiere m ON p.matricule = m.matricule JOIN niveau n ON n.id_niveau = m.id_niveau WHERE p.matricule = $1 GROUP BY n.nom_niveau",
+      `SELECT DISTINCT n.id_niveau, n.nom_niveau
+       FROM utilisateur p
+       JOIN matiere m ON p.matricule = m.matricule
+       JOIN niveau n ON n.id_niveau = m.id_niveau
+       WHERE p.matricule = $1`,
       [matricule]
     );
     console.log(result.rows[0]);

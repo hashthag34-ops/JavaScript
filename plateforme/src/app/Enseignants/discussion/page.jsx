@@ -3,13 +3,16 @@ import { useEffect, useState, useRef } from 'react';
 import "@/css/discu.css";
 import Layout from "@/component/enseignants/Layout";
 import { Image as ImageIcon, XCircle, Send, Edit, Trash2, X, Check } from "lucide-react";
+import { getRole, getEmail, getMatricule, getUsername } from '@/lib/controle';
+import { getChoixD } from '@/lib/save';
+import { io } from "socket.io-client";
 
 export default function AdminPage() {
-  const [role, setRole] = useState('');
+  const [role, setRole] = useState(getRole() || '');
   const [section, setSection] = useState('');
   const [messages, setMessages] = useState([]);
-  const [matricule, setMatricule] = useState('');
-  const [username, setUsername] = useState('');
+  const [matricule, setMatricule] = useState(getMatricule() || '');
+  const [username, setUsername] = useState(getUsername() || '');
   const messagesEndRef = useRef(null);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -22,6 +25,7 @@ export default function AdminPage() {
   });
   const socketRef = useRef(null);
   const sectionRef = useRef('');
+  const previousSectionRef = useRef(null);
 
   const fetchMessage = async (messageParam) => {
     try {
@@ -36,33 +40,20 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
-    const storedUsername = localStorage.getItem('username');
-    setUsername(storedUsername || '');
-    const storedRole = localStorage.getItem('role');
-    const storedMatricule = localStorage.getItem('matricule');
-    
-    if (!storedMatricule) {
-      return Response.json({ error: "Veuillez vous connectez!!" }, { status: 500 });
-    }
-    
-    const storedChoise = localStorage.getItem('choixdiscu');
-    
-    if (storedUsername) {
-      setMatricule(storedMatricule);
-      setRole(storedRole);
-      setFormData((prev) => ({ ...prev, nom: storedMatricule }));
-    }
-    
-    if (storedChoise == 'null') {
-      fetchMessage(storedRole);
-      setSection(storedRole);
-    } else {
-      fetchMessage(storedChoise);
-      setSection(storedChoise);
-    }
-    
-    setTimeout(scrollToBottom, 100);
-  }, []);
+    setSection(getChoixD() || role || '');
+
+    const handleChoixDChange = (e) => {
+      const nouvelleSection = e.detail || role || '';
+      console.log("Événement choixD-changed reçu :", nouvelleSection);
+      setSection(nouvelleSection);
+    };
+
+    window.addEventListener('choixD-changed', handleChoixDChange);
+
+    return () => {
+      window.removeEventListener('choixD-changed', handleChoixDChange);
+    };
+  }, [role]);
 
   // Garde la ref à jour à chaque changement de section
   useEffect(() => {

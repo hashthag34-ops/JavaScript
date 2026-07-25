@@ -13,8 +13,6 @@ import "@/css/header.css";
 
 export default function Header() {
   const router = useRouter();
-  const [niveaux, setNiveaux] = useState("");
-  const [id_niveau, setIdNiveau] = useState("");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [menuPosition, setMenuPosition] = useState({ x: 20, y: 20 });
   const [isDragging, setIsDragging] = useState(false);
@@ -22,10 +20,6 @@ export default function Header() {
   const menuButtonRef = useRef(null);
   
   useEffect(() => {
-    const storedNiveau = localStorage.getItem("niveau");
-    const storedIdNiveau = localStorage.getItem("id_niveau");
-    setIdNiveau(storedIdNiveau);
-    setNiveaux(storedNiveau);
 
     // Position initiale depuis le localStorage si disponible
     const savedPosition = localStorage.getItem("menuPosition");
@@ -44,8 +38,6 @@ export default function Header() {
   // Navigation
   const navigate = (path) => (e) => {
     e.preventDefault();
-    localStorage.setItem("id_niveau", id_niveau);
-    localStorage.setItem("niveau", niveaux);
     setIsMenuOpen(false);
     router.push(path);
   };

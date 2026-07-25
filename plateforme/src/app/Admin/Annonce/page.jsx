@@ -4,15 +4,16 @@ import { Image as ImageIcon, XCircle, Send, Bell } from "lucide-react";
 import "@/css/discu.css";
 import Layout from "@/component/admin/Layout";
 import { io } from "socket.io-client";
-
+import { getRole, getEmail, getMatricule, getUsername } from '@/lib/controle';
+import { getChoixA } from '@/lib/save';
 let socket;
 
 export default function AnnoncePage() {
-  const [role, setRole] = useState('');
-  const [matricule, setMatricule] = useState('');
+  const [role, setRole] = useState(getRole() || '');
+  const [matricule, setMatricule] = useState(getMatricule() || '');
   const [section, setSection] = useState('');
   const [annonces, setAnnonces] = useState([]);
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(getUsername() || '');
   const annoncesEndRef = useRef(null);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -21,6 +22,10 @@ export default function AnnoncePage() {
     envoyeur: '',
     annonce: '',
   });
+  
+  const previousSectionRef = useRef(null);
+  const socketRef = useRef(null);
+  const sectionRef = useRef('');
 
   const fetchAnnonce = async (DestParam) => {
     try {
@@ -33,6 +38,28 @@ export default function AnnoncePage() {
       console.error("Erreur dans fetchAnnonce:", err);
     }
   };
+
+  useEffect(() => {
+    setSection(getChoixA() || role || '');
+
+    const handleChoixAChange = (e) => {
+      const nouvelleSection = e.detail || role || '';
+      console.log("Événement choixA-changed reçu :", nouvelleSection);
+      setSection(nouvelleSection);
+    };
+
+    window.addEventListener('choixA-changed', handleChoixAChange);
+
+    return () => {
+      window.removeEventListener('choixA-changed', handleChoixAChange);
+    };
+  }, [role]);
+
+  // Garde la ref à jour à chaque changement de section
+  useEffect(() => {
+    sectionRef.current = section;
+    console.log("section (state) =", section);
+  }, [section]);
 
   // 1. Initialisation du Socket
   useEffect(() => {
@@ -81,30 +108,22 @@ export default function AnnoncePage() {
     };
   }, []);
 
+  // Rejoindre la room dès que la section change (et quitter l'ancienne)
   useEffect(() => {
-    const storedUsername = localStorage.getItem('username');
-    const storedMatricule = localStorage.getItem('matricule');
-    const storedRole = localStorage.getItem('role');
-    const storedChoise = localStorage.getItem('choixannonce');
-    
-    if (storedUsername || storedMatricule) {
-      setMatricule(storedMatricule);
-      setUsername(storedUsername);
-      setRole(storedRole);
-      setFormData((prev) => ({ ...prev, envoyeur: storedMatricule }));
-    }
+    if (!section) return;
 
-    const targetSection = storedChoise === 'null' ? storedRole : storedChoise;
-    if (targetSection) {
-      setSection(targetSection);
-      fetchAnnonce(targetSection);
-      
-      if (socket) {
-        socket.emit("join-room", targetSection);
+    fetchAnnonce(section);
+    console.log("section utilisée pour fetchAnnonce:", section);
+
+    if (socketRef.current && socketRef.current.connected) {
+      if (previousSectionRef.current && previousSectionRef.current !== section) {
+        socketRef.current.emit("leave-room", previousSectionRef.current);
+        console.log("On quitte la room :", previousSectionRef.current);
       }
+      socketRef.current.emit("join-room", section);
+      previousSectionRef.current = section;
+      console.log("On rejoint la room :", section);
     }
-
-    setTimeout(scrollToBottom, 100);
   }, [section]);
 
   const handleChange = (e) => {
@@ -127,7 +146,7 @@ export default function AnnoncePage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const formDataToSend = new FormData();
-    formDataToSend.append('matricule', formData.envoyeur || 'Anonyme');
+    formDataToSend.append('matricule', matricule || 'Anonyme');
     formDataToSend.append('annonce', formData.annonce);
     formDataToSend.append('section', section);
     

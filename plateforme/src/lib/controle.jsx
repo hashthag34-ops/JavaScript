@@ -22,7 +22,7 @@ export function setUsername(nom) { usernamecomp= nom; }
 export function getUsername() { return usernamecomp; }
 
 export function setMdp(passe) { mdpcomp= passe;}
-export function getPasseC() { return mdpcomp; }
+export function getMdp() { return mdpcomp; }
 
 export function setNiveau(niv) {nivcomp= niv;}
 export function getNiveau() {return nivcomp;}

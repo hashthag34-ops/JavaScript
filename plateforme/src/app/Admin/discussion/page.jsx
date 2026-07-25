@@ -7,6 +7,7 @@ import Layout from "@/component/admin/Layout";
 import { getRole, getEmail, getMatricule, getUsername } from '@/lib/controle';
 import { getChoixD } from '@/lib/save';
 
+
 export default function AdminPage() {
   const [role, setRole] = useState(getRole() || '');
   const [matricule, setMatricule] = useState(getMatricule() || '');

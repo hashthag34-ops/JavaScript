@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { Search, Download, BookOpen, Filter, ChevronUp, ChevronDown } from "lucide-react";
 import Layout from "@/component/etudiants/Layout";
 import "@/css/Gestion.css";
+import { getRole, getEmail, getMatricule, getUsername, getIdniveau, getNiveau } from '@/lib/controle';
 
 export default function PageCoursEtudiants() {
   const [cours, setCours] = useState([]);
@@ -16,8 +17,8 @@ export default function PageCoursEtudiants() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [showFilters, setShowFilters] = useState(false);
-  const [niveau, setNiveau] = useState("");
-  const [idNiveau, setIdNiveau] = useState("");
+  const [niveau, setNiveau] = useState(getNiveau()||"");
+  const [idNiveau, setIdNiveau] = useState(getIdniveau()||"");
   const containerRef = useRef(null);
 
   // Charger les matières pour le niveau de l'étudiant
@@ -65,14 +66,8 @@ export default function PageCoursEtudiants() {
 
   // Initialisation
   useEffect(() => {
-    const storedNiveau = localStorage.getItem("niveau");
-    const storedIdNiveau = localStorage.getItem("id_niveau");
-    if (storedNiveau) {
-      setNiveau(storedNiveau);
-      setIdNiveau(storedIdNiveau);
-      fetchMatieres(storedIdNiveau);
-      fetchCours(storedIdNiveau);
-    }
+    fetchMatieres(idNiveau);
+    fetchCours(idNiveau);
   }, []);
 
   // Recharger les cours quand les filtres changent

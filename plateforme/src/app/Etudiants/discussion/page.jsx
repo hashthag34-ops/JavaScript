@@ -3,13 +3,15 @@ import { useEffect, useState, useRef } from 'react';
 import { Image as ImageIcon, XCircle, Send, Edit, Trash2, X, Check, Users } from "lucide-react";
 import "@/css/discu.css";
 import Layout from "@/component/etudiants/Layout";
+import { getRole, getEmail, getMatricule, getUsername, getIdniveau, getNiveau } from '@/lib/controle';
+import { io } from "socket.io-client";
 
 export default function DiscuEtudiants() {
-  const [role, setRole] = useState('');
-  const [section, setSection] = useState('');
+  const [role, setRole] = useState(getRole() || '');
   const [messages, setMessages] = useState([]);
-  const [username, setUsername] = useState('');
-  const [niveau, setNiveau] = useState('');
+  const [username, setUsername] = useState(getUsername() || '');
+  const [matricule, setMatricule] = useState(getMatricule() || '');
+  const [niveau, setNiveau] = useState(getNiveau() || '');
   const messagesEndRef = useRef(null);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -20,6 +22,7 @@ export default function DiscuEtudiants() {
     nom: '',
     message: '',
   });
+  const socketRef = useRef(null);
 
   const fetchMessage = async (messageParam) => {
     try {
@@ -36,35 +39,61 @@ export default function DiscuEtudiants() {
     }
   };
 
+  // Initialisation unique du Socket
   useEffect(() => {
-    const storedUsername = localStorage.getItem('username');
-    const storedNiveau = localStorage.getItem('niveau');
-    const storedMatricule = localStorage.getItem('matricule');
-    
-    if (storedUsername) {
-      setUsername(storedUsername);
-      setRole("Étudiant");
-      setNiveau(storedNiveau);
-      setSection(storedNiveau);
-      setFormData((prev) => ({ ...prev, nom: storedMatricule }));
-    }
-    
-    // Charger les messages au démarrage
-    if (storedNiveau) {
-      fetchMessage(storedNiveau);
-    }
+    const initSocket = async () => {
+      await fetch("/api/socket");
+
+      if (!socketRef.current) {
+        const socket = io({
+          path: "/api/socket",
+          transports: ["polling", "websocket"],
+        });
+
+        socket.on("connect", () => {
+          console.log("Connecté au WebSockets avec ID :", socket.id);
+            socket.emit("join-room", niveau);
+            console.log("ROOM =", niveau);
+        });
+
+        socket.on("receive-message", (newMessage) => {
+          console.log("Nouveau message reçu en temps réel :", newMessage);
+          setMessages((prev) => [...prev, newMessage]);
+          setTimeout(scrollToBottom, 100);
+        });
+
+        socket.on("message-edited", (data) => {
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id_mess === data.id_mess ? { ...msg, contenu_mess: data.contenu_mess } : msg
+            )
+          );
+        });
+
+        socket.on("message-deleted", (data) => {
+          setMessages((prev) => prev.filter((msg) => msg.id_mess !== data.id_mess));
+        });
+
+        socketRef.current = socket;
+      }
+    };
+
+    initSocket();
+
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
+    };
   }, []);
 
-  // Actualiser les messages périodiquement
   useEffect(() => {
-    if (!section) return;
-
-    const interval = setInterval(() => {
-      fetchMessage(section);
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, [section]);
+    fetchMessage(niveau);
+    if (socketRef.current && socketRef.current.connected) {
+      socketRef.current.emit("join-room", niveau);
+    }
+  }, []);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -89,9 +118,9 @@ export default function DiscuEtudiants() {
     if (!formData.message.trim() && !file) return;
     
     const formDataToSend = new FormData();
-    formDataToSend.append('username', formData.nom || 'Anonyme');
+    formDataToSend.append('username', matricule || 'Anonyme');
     formDataToSend.append('message', formData.message);
-    formDataToSend.append('section', section);
+    formDataToSend.append('section', niveau);
     
     if (file) {
       formDataToSend.append('file', file);

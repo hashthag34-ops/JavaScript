@@ -4,10 +4,13 @@ import { useRouter } from "next/navigation";
 import { 
   Menu, X, MessageSquare, Bell, BookOpen, LogOut} from "lucide-react";
 import "@/css/header.css";
+import {getMatricule} from "@/lib/controle";
+import { setChoixD } from "@/lib/save";
 
 export default function Header() { //header enseignants
   const router = useRouter();
   const [niveaux, setNiveaux] = useState([]);
+  const matricule = getMatricule()|| '';
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [menuPosition, setMenuPosition] = useState({ x: 20, y: 20 });
@@ -30,8 +33,7 @@ export default function Header() { //header enseignants
   };
 
   useEffect(() => {
-    const mat = localStorage.getItem("matricule");
-    fetchNiveaux(mat);
+    fetchNiveaux(matricule);
     
     // Position initiale depuis le localStorage si disponible
     const savedPosition = localStorage.getItem('menuPosition');
@@ -65,7 +67,7 @@ export default function Header() { //header enseignants
   const handleDiscuChange = (e) => {
     const selected = e.target.value;
     if (!selected) return;
-    localStorage.setItem("choixdiscu", selected);
+    setChoixD(selected);
     setIsMenuOpen(false);
     setActiveDropdown(null);
     window.location.href = "/Enseignants/discussion";

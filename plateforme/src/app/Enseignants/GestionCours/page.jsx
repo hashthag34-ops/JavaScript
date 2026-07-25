@@ -3,9 +3,11 @@ import { useState, useEffect, useRef } from "react";
 import { Plus, Search, Edit, Trash2, Download, X, ChevronUp, ChevronDown, BookOpen, Upload, Filter } from "lucide-react";
 import Layout from "@/component/enseignants/Layout";
 import "@/css/Gestion.css";
+import { getRole, getEmail, getMatricule, getUsername } from '@/lib/controle';
+import { io } from "socket.io-client";
 
 export default function GestionCoursEnseignants() {
-  const [matricule, setMatricule] = useState("");
+  const [matricule, setMatricule] = useState(getMatricule() || '');
   const [cours, setCours] = useState([]);
   const [niveaux, setNiveaux] = useState([]);
   const [matieres, setMatieres] = useState([]);
@@ -35,7 +37,7 @@ export default function GestionCoursEnseignants() {
     matiere_id: "",
     annee: "",
     fichier: null,
-    uploadeur: "",
+    uploadeur: matricule,
   });
 
   // Fonction utilitaire pour envoyer des notifications via WebSocket
@@ -138,12 +140,7 @@ export default function GestionCoursEnseignants() {
 
   // Init
   useEffect(() => {
-    const mat = localStorage.getItem("matricule");
-    if (mat) {
-      setFormData((prev) => ({ ...prev, uploadeur: mat }));
-      setMatricule(mat);
-    }
-    fetchNiveaux(mat);
+    fetchNiveaux(matricule);
   }, []);
 
   // Charger les matières quand un niveau est choisi

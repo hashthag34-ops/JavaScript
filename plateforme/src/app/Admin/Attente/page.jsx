@@ -5,6 +5,7 @@ import { Search, CheckCircle, XCircle, ChevronUp, ChevronDown, UserCheck, UserX 
 import Layout from "@/component/admin/Layout";
 import "@/css/Gestion.css";
 import { io } from "socket.io-client"; // 1. Importer Socket.io
+import {getMatricule} from "@/lib/controle";
 let socket;
 
 export default function GestionAttente() {
@@ -89,7 +90,7 @@ export default function GestionAttente() {
     }, []);
 
     useEffect(() => {
-        if (!localStorage.getItem("matricule")) {
+        if (getMatricule() === null) {
             return;
         }
         fetchUtilisateur();
@@ -158,7 +159,7 @@ export default function GestionAttente() {
         return sortOrder === "asc" ? <ChevronUp size={14} /> : <ChevronDown size={14} />;
     };
 
-    if (!localStorage.getItem("matricule")) {
+    if (getMatricule() === null) {
         return <h1>Veuillez vous connecter!!</h1>;
     }
 
